@@ -146,9 +146,12 @@ function render(){
 function save(){persist();render()}
 function drawLevel(c,event){
   const r=rank(state,c)
+  const old=rank(state,{xp:Math.max(0,c.xp-event.xp)})
+  const changes=state.attributes.filter(a=>old.values[a.id]!==r.values[a.id])
+  const benefits=changes.length?`<div class="effective-preview"><h3>Neue Werte</h3><dl class="effective-values">${changes.map(a=>`<div><dt>${esc(a.name)}</dt><dd>${esc(attrText(a,old.values[a.id]))} → ${esc(attrText(a,r.values[a.id]))}</dd></div>`).join('')}</dl></div>`:''
   open(modal('Level '+r.number+' erreicht!',
     `<div class="celebrate p${c.pet}">${pet(c.pet,r.stage)}</div>
-     <h3>Stark, ${esc(c.name)}!</h3><p>${esc(event.detail)}<br>Jetzt passen ${r.cap} Minuten auf dein Zeitkonto.</p>`,'Weiter'),'celebration',event.id)
+     <h3>Stark, ${esc(c.name)}!</h3><p>${esc(event.detail)}</p>${benefits}`,'Weiter'),'celebration',event.id)
 }
 function exportData(){
   const a=document.createElement('a')

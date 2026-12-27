@@ -95,6 +95,7 @@ async function smoke(browser){
   await click('Übersicht')
   for(let n=0;n<4;n++)await click('Für Mia abschließen – Arbeitsblatt')
   await page.getByRole('heading',{name:'Level 2 erreicht!',exact:true}).waitFor()
+  await page.locator('#modal').getByText('2 Punkte → 5 Punkte',{exact:true}).waitFor()
   await click('Weiter')
   await page.getByText('max. 90 Min.',{exact:true}).waitFor()
   await page.getByText('5 Punkte',{exact:true}).waitFor()
