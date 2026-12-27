@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fresh,settle,rank,changeTime,grant,redeem,undo,verify,left,MIN,TIME,RECHARGE,migrate,valuesAt,attributeIssues,dailyRewards,CURRENCY,calendarDay,purchase,adjustCoins,changeCoins,MAX_WALLET} from '../model.mjs'
+import {fresh,settle,rank,changeTime,grant,redeem,undo,verify,left,MIN,TIME,RECHARGE,migrate,valuesAt,attributeIssues,dailyRewards,CURRENCY,calendarDay,purchase,adjustCoins,changeCoins,MAX_WALLET,rubyParts,heartParts,staminaRings} from '../model.mjs'
 import {content,clock,formView,hearts,staminaStatus} from '../views.mjs'
 
 const start=new Date(2026,1,1,10).getTime()
@@ -117,16 +117,15 @@ test('views render escaped names, child view hides controls',()=>{
  assert.match(formView(s,'level',0),/60/)
 })
 
-test('old saves keep their XP and remain valid without theme or pet name',()=>{
+test('current saves keep XP and custom hero names remain escaped',()=>{
  const [s,c]=setup()
  grant(s,c,s.tasks[0],start)
  delete s.settings.theme
- for(const child of s.children)delete child.petName
  assert.equal(verify(s),true)
  assert.equal(c.xp,20)
  assert.equal(c.balance,35*MIN)
  s.settings.theme='dark'
- c.petName='Funkel & Flamme'
+ c.heroName='Funkel & Flamme'
  assert.equal(verify(s),true)
  const ui={selected:c.id,page:'home',limit:50,filter:'all',kids:true}
  const html=content(s,ui)
@@ -134,7 +133,7 @@ test('old saves keep their XP and remain valid without theme or pet name',()=>{
  assert.match(html,/data-clock/)
  assert.match(html,/data-energy/)
  assert.match(html,/kid-taskgrid/)
- c.petName='<script>'
+ c.heroName='<script>'
  assert.doesNotMatch(content(s,ui),/<script>/)
  s.settings.theme='invalid'
  assert.equal(verify(s),false)
@@ -172,13 +171,13 @@ test('old saves migrate exact limits, XP, reward IDs, timer and history',()=>{
    rewards:[{id:r.id,name:r.name,limits:[1,0,3,2,2,4,0,1,1,9]}]}
  delete legacy.attributes
  delete legacy.shop
- legacy.children=legacy.children.map(({wallet,coinDay,...child})=>child)
- legacy.tasks=legacy.tasks.map(({coins,...task})=>task)
- legacy.history=legacy.history.map(({coins,...event})=>event)
+ legacy.children=legacy.children.map(({wallet,coinDay,hero,heroName,staminaPieces,...child})=>({...child,pet:hero,petName:heroName}))
+ legacy.tasks=legacy.tasks.map(({coins,pieces,...task})=>task)
+ legacy.history=legacy.history.map(({coins,pieces,unlocked,...event})=>event)
  assert.ok(verify(legacy))
  const restored=migrate(JSON.parse(JSON.stringify(legacy)),start)
  assert.ok(verify(restored))
- assert.deepEqual(restored.children.map(({wallet,coinDay,...child})=>child),legacy.children)
+ assert.deepEqual(restored.children.map(({wallet,coinDay,hero,heroName,staminaPieces,...child})=>({...child,pet:hero,petName:heroName})),legacy.children)
  assert.deepEqual(restored.history,legacy.history)
  assert.equal(dailyRewards(restored)[0].id,r.id)
  legacy.levels.forEach((l,i)=>{
@@ -228,44 +227,44 @@ test('level changes recharge fraction proportionally, and shrinking cap does not
 
 test('coins are per child, can be earned, purchased and undone',()=>{
  const [s,c,d]=setup()
- assert.equal(c.wallet,3)
+ assert.equal(c.wallet,30)
  assert.equal(purchase(s,c,s.shop[0],start),undefined)
  const task=grant(s,c,s.tasks[0],start)
- assert.equal(task.coins,2)
- assert.equal(c.wallet,5)
- assert.equal(d.wallet,3)
+ assert.equal(task.coins,20)
+ assert.equal(c.wallet,50)
+ assert.equal(d.wallet,30)
  const order=purchase(s,c,s.shop[0],start)
- assert.equal(order.coins,-5)
+ assert.equal(order.coins,-50)
  assert.equal(c.wallet,0)
  assert.equal(purchase(s,c,s.shop[0],start),undefined)
  assert.equal(undo(s,c,task,start),false)
  assert.ok(undo(s,c,order,start))
- assert.equal(c.wallet,5)
+ assert.equal(c.wallet,50)
  assert.ok(undo(s,c,task,start))
- assert.equal(c.wallet,3)
+ assert.equal(c.wallet,30)
  assert.equal(c.xp,0)
- const change=adjustCoins(s,c,-10,start)
- assert.equal(change.coins,-3)
+ const change=adjustCoins(s,c,-100,start)
+ assert.equal(change.coins,-30)
  assert.ok(undo(s,c,change,start))
- assert.equal(c.wallet,3)
+ assert.equal(c.wallet,30)
  assert.ok(verify(s))
 })
 
 test('daily coins accumulate once per local calendar day at effective level rate',()=>{
  const [s,c,d]=setup()
  c.xp=100
- assert.equal(rank(s,c).allowance,4)
+ assert.equal(rank(s,c).allowance,40)
  const next=new Date(2026,1,2,2).getTime()
  settle(s,c,next)
- assert.equal(c.wallet,7)
- assert.equal(d.wallet,3)
+ assert.equal(c.wallet,70)
+ assert.equal(d.wallet,30)
  assert.equal(s.history[0].type,'allowance')
  settle(s,c,next+MIN)
- assert.equal(c.wallet,7)
+ assert.equal(c.wallet,70)
  settle(s,c,new Date(2026,1,4,10).getTime())
- assert.equal(c.wallet,15)
+ assert.equal(c.wallet,150)
  settle(s,c,next)
- assert.equal(c.wallet,15)
+ assert.equal(c.wallet,150)
  assert.ok(verify(s))
 })
 
@@ -273,7 +272,7 @@ test('v2 migration preserves prior attributes, bonuses, profiles and records',()
  const [s,c]=setup()
  c.xp=250
  const old={...s,version:2,attributes:s.attributes.filter(a=>a.id!==CURRENCY),levels:s.levels.map(l=>{const {[CURRENCY]:coin,...mods}=l.mods;return {...l,mods}}),
-   children:s.children.map(({wallet,coinDay,...child})=>child),tasks:s.tasks.map(({coins,...task})=>task)}
+   children:s.children.map(({wallet,coinDay,hero,heroName,staminaPieces,...child})=>({...child,pet:hero,petName:heroName})),tasks:s.tasks.map(({coins,pieces,...task})=>task)}
  delete old.shop
  assert.ok(verify(old))
  const migrated=migrate(old,start)
@@ -281,7 +280,7 @@ test('v2 migration preserves prior attributes, bonuses, profiles and records',()
  assert.equal(migrated.children[0].xp,250)
  assert.equal(migrated.children[0].balance,c.balance)
  assert.equal(rank(migrated,migrated.children[0]).factor,4)
- assert.equal(migrated.children[0].wallet,5)
+ assert.equal(migrated.children[0].wallet,50)
  assert.equal(migrated.children[0].coinDay,calendarDay(start))
  assert.equal(migrate(migrated,start),migrated)
  assert.equal(migrated.shop.length,2)
@@ -312,8 +311,8 @@ test('hearts represent earned levels and stamina represents the real timer balan
  const r=rank(s,c)
  const html=hearts(r)
  assert.match(html,/3 Herzcontainer/)
- assert.equal((html.match(/class="heart" aria-hidden/g)||[]).length,3)
- assert.match(html,/heart-next/)
+ assert.equal((html.match(/class="heart-gem " style/g)||[]).length,3)
+ assert.match(html,/active-heart/)
  c.balance=0
  const ui={selected:c.id,page:'home',limit:50,filter:'all'}
  assert.equal(staminaStatus(c,r.cap*MIN),'Leer')
@@ -323,4 +322,56 @@ test('hearts represent earned levels and stamina represents the real timer balan
  c.running=true
  assert.equal(staminaStatus(c,r.cap*MIN),'Spielt')
  assert.match(content(s,{...ui,kids:true}),/data-low="true"/)
+})
+
+
+test('ruby denominations are exact and migration preserves v3 buying power and historical costs',()=>{
+ const [s,c]=setup()
+ const old={...s,version:3,attributes:s.attributes.map(a=>a.id===CURRENCY?{...a,base:a.base/10}:a),
+  levels:s.levels.map(l=>({...l,mods:Object.fromEntries(Object.entries(l.mods).map(([k,v])=>[k,k===CURRENCY?v/10:v]))})),
+  children:s.children.map(({hero,heroName,staminaPieces,...child})=>({...child,pet:hero,petName:heroName,wallet:child.wallet/10})),
+  shop:s.shop.map(p=>({...p,price:p.price/10})),tasks:s.tasks.map(({pieces,...t})=>({...t,coins:t.coins/10})),
+  history:[{id:crypto.randomUUID(),child:c.id,name:c.name,time:start,title:'Süßigkeit',detail:'−5 Münzen',type:'purchase',coins:-5,product:s.shop[0].id,icon:8}]}
+ old.children[0].wallet=12
+ assert.ok(verify(old))
+ const result=migrate(old,start)
+ assert.ok(verify(result))
+ assert.equal(result.children[0].wallet,120)
+ assert.equal(result.shop[0].price,50)
+ assert.equal(result.history[0].coins,-50)
+ assert.equal(result.history[0].detail,'−50 Rubine')
+ assert.ok(undo(result,result.children[0],result.history[0],start))
+ assert.equal(result.children[0].wallet,170)
+ assert.deepEqual(rubyParts(500).map(p=>[p.color,p.count]),[['gold',1]])
+ assert.equal(rubyParts(761).reduce((n,p)=>n+p.value*p.count,0),761)
+ assert.deepEqual(rubyParts(60).map(p=>p.color),['blue','green'])
+ assert.equal(result.children[0].hero,0)
+ assert.equal(result.children[1].hero,1)
+})
+
+test('heart reward pieces account for changing XP thresholds and rings represent exact hours',()=>{
+ const [s,c]=setup()
+ c.xp=90
+ const parts=heartParts(s,c,85)
+ assert.deepEqual(parts,[.1,.5])
+ assert.deepEqual(staminaRings(135,90*MIN),[{capacity:1,fill:1},{capacity:1,fill:.5},{capacity:.25,fill:0}])
+ assert.equal(staminaRings(180,180*MIN).length,3)
+})
+
+test('four optional stamina fragments grant one permanent hour, credit it, and undo correctly',()=>{
+ const [s,c]=setup()
+ const quest={...s.tasks[0],xp:0,coins:0,minutes:0,pieces:1}
+ for(let i=0;i<3;i++)grant(s,c,quest,start)
+ assert.equal(rank(s,c).cap,60)
+ assert.equal(c.staminaPieces,3)
+ const event=grant(s,c,quest,start)
+ assert.equal(event.unlocked,60)
+ assert.equal(event.extra,60*MIN)
+ assert.equal(rank(s,c).cap,120)
+ assert.equal(c.balance,90*MIN)
+ assert.ok(undo(s,c,event,start))
+ assert.equal(rank(s,c).cap,60)
+ assert.equal(c.balance,30*MIN)
+ assert.equal(c.staminaPieces,3)
+ assert.ok(verify(s))
 })

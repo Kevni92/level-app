@@ -1,10 +1,10 @@
-import {MIN,id,day,profile,fresh,rank,record,settle,changeTime,signedTime,grant,redeem,undo,verify,migrate,valuesAt,attrText,attributeTypes,attributeIssues,rebaseCarry,calendarDay,adjustCoins,purchase,signedCoins} from './model.mjs'
-import {content,header,modal,formView,esc,pet,hint,clock,star,modifierRow,modifierOptions,modifierPreview,hearts,staminaStatus} from './views.mjs'
+import {MIN,id,day,profile,fresh,rank,record,settle,changeTime,signedTime,grant,redeem,undo,verify,migrate,valuesAt,attrText,attributeTypes,attributeIssues,rebaseCarry,calendarDay,adjustCoins,purchase,signedCoins,staminaRings} from './model.mjs'
+import {content,header,modal,formView,esc,heroSprite,hint,clock,star,modifierRow,modifierOptions,modifierPreview,hearts,staminaStatus} from './views.mjs'
 import {keepAwake,permission,unlockSound,alertUser} from './alerts.mjs'
 import {icon} from './icons.mjs'
 
 const $=q=>document.querySelector(q)
-const dialog=$('#modal'), box=$('#toast'), key='levelbande.v3', legacyKeys=['levelbande.v2','levelbande.v1']
+const dialog=$('#modal'), box=$('#toast'), key='levelbande.v4', legacyKeys=['levelbande.v3','levelbande.v2','levelbande.v1']
 const ui={page:'home',kids:false,filter:'all',limit:50}
 let state, previous, context, backup, toastTimer, storage=true
 function warn(message){
@@ -126,7 +126,11 @@ function tick(){
     if(hintNode)hintNode.textContent=hint(state,c)
     const meter=el.querySelector('[data-energy]')
     if(meter){
-      meter.style.setProperty('--energy',(c.balance/cap*100)+'%')
+      const rings=staminaRings(cap/MIN,c.balance)
+      for(const node of el.querySelectorAll('[data-ring]')){
+        const ring=rings[Number(node.dataset.ring)]
+        if(ring){node.style.setProperty('--fill',ring.fill*100+'%');node.style.setProperty('--capacity',ring.capacity*100+'%')}
+      }
       meter.setAttribute('aria-valuenow',String(Math.ceil(c.balance/1000)))
     }
     const stamina=el.querySelector('[data-stamina]')
@@ -151,12 +155,12 @@ function render(){
 function save(){persist();render()}
 function drawLevel(c,event){
   const r=rank(state,c)
-  const old=rank(state,{xp:Math.max(0,c.xp-event.xp)})
+  const old=rank(state,{...c,xp:Math.max(0,c.xp-event.xp),staminaPieces:c.staminaPieces-(event.pieces??0)})
   const changes=state.attributes.filter(a=>old.values[a.id]!==r.values[a.id])
   const benefits=changes.length?`<div class="effective-preview"><h3>Neue Werte</h3><dl class="effective-values">${changes.map(a=>`<div><dt>${esc(a.name)}</dt><dd>${esc(attrText(a,old.values[a.id]))} → ${esc(attrText(a,r.values[a.id]))}</dd></div>`).join('')}</dl></div>`:''
-  open(modal('Level '+r.number+' erreicht!',
-    `<div class="celebrate p${c.pet}">${pet(c.pet,r.stage)}</div>
-     <div class="level-up-hearts">${hearts(r,false)}<strong>+ ${r.number-old.number} Herzcontainer</strong></div><h3>Stark, ${esc(c.name)}!</h3><p>${esc(event.detail)}</p>${benefits}`,'Weiter'),'celebration',event.id)
+  open(modal(event.up?'Level '+r.number+' erreicht!':'Neuer Ausdauerring!',
+    `<div class="celebrate p${c.hero}">${heroSprite(c.hero,r.stage)}</div>
+     ${event.up?`<div class="level-up-hearts">${hearts(r,false)}<strong>+ ${r.number-old.number} Herzcontainer</strong></div>`:''}<h3>Stark, ${esc(c.name)}!</h3><p>${esc(event.detail)}</p>${benefits}`,'Weiter'),'celebration',event.id)
 }
 function exportData(){
   const a=document.createElement('a')
@@ -230,7 +234,7 @@ document.addEventListener('click',async e=>{
       if(!t)return
       const event=grant(s,sel,t,now)
       save()
-      if(event.up)drawLevel(sel,event)
+      if(event.up||event.unlocked)drawLevel(sel,event)
       else toast(sel.name+' · '+event.detail,event)
       const sprite=$('.selected .hero')
       if(sprite&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -244,7 +248,7 @@ document.addEventListener('click',async e=>{
       const product=s.shop.find(p=>p.id===arg)
       if(!c||!product)return
       const ev=purchase(s,c,product,now)
-      if(!ev)return fail('Nicht genug Münzen.')
+      if(!ev)return fail('Nicht genug Rubine.')
       dialog.close();save();toast(c.name+' · '+product.name+' gekauft',ev)
       return
     }
@@ -332,19 +336,19 @@ dialog.addEventListener('submit',async e=>{
   switch(action){
     case 'celebration':dialog.close();toast('Fortschritt gespeichert',s.history.find(e=>e.id===k));return
     case 'profile':{
-      const age=n('age'),sex=data.get('sex'),pet=n('pet'),petName=String(data.get('petName')||'').trim()
-      if(c)Object.assign(c,{name,age,sex,pet,petName})
+      const age=n('age'),sex=data.get('sex'),hero=n('hero'),heroName=String(data.get('heroName')||'').trim()
+      if(c)Object.assign(c,{name,age,sex,hero,heroName})
       else {
         const r=rank(s,{xp:0})
-        const child=profile(name,age,sex,pet,now,r.cap,r.allowance)
-        child.petName=petName
+        const child=profile(name,age,sex,hero,now,r.cap,r.allowance)
+        child.heroName=heroName
         s.children.push(child);ui.selected=child.id
       }
       break
     }
     case 'task':{
-      const t={name,xp:n('xp'),minutes:n('minutes'),coins:n('coins'),icon:n('icon')}
-      if(!t.xp&&!t.minutes&&!t.coins)return fail('Vergib XP, Bonusminuten oder Münzen.')
+      const t={name,xp:n('xp'),minutes:n('minutes'),coins:n('coins'),pieces:n('pieces'),icon:n('icon')}
+      if(!t.xp&&!t.minutes&&!t.coins&&!t.pieces)return fail('Vergib XP, Bonusminuten, Rubine oder Ausdauerfragmente.')
       if(k)Object.assign(s.tasks.find(t=>t.id===k),t)
       else s.tasks.push({...t,id:id()})
       break

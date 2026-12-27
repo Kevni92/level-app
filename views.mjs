@@ -1,26 +1,33 @@
 import {icon as i} from './icons.mjs'
-import {rank,left,MIN,day,reversible,valuesAt,attrText,modText,attributeTypes,attrUnit,dailyRewards,customValues,isSystem} from './model.mjs'
+import {rank,left,MIN,day,reversible,valuesAt,attrText,modText,attributeTypes,attrUnit,dailyRewards,customValues,isSystem,rubyParts,heartParts,staminaRings,MAX_PRICE,MAX_TASK_RUBIES,MAX_PIECES,PIECES_PER_RING,RUBY_DENOMINATIONS} from './model.mjs'
 import {permission} from './alerts.mjs'
 
 const nav=[['home','LayoutGrid','Übersicht'],['tasks','ListChecks','Aufgaben'],['history','History','Verlauf'],['settings','Settings','Einstellungen']]
 const lang='de-DE'
 export const esc=v=>String(v).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
-const petName=c=>c.petName?.trim()||(c.pet?'Fuchs':'Drache')
+const heroName=c=>c.heroName?.trim()||(c.hero?'Abenteurer':'Abenteurerin')
 const dateText=t=>new Date(t).toLocaleDateString(lang,{weekday:'long',day:'numeric',month:'long',year:'numeric'})
 export const clock=ms=>{
   const sec=Math.ceil(ms/1000)
   return [Math.floor(sec/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
 export const star='<img class="star" src="assets/star.png" alt="">'
-export const coin='<span class="coin" aria-hidden="true">◆</span>'
+const gem=color=>`<span class="gem gem-${color}" aria-hidden="true"><span></span></span>`
+export const coin=gem('green')
+const rubyValue=n=>(n/100).toLocaleString(lang,{style:'currency',currency:'EUR'})
+export function gems(n){
+  const parts=rubyParts(n)
+  return `<span class="gem-set" role="img" aria-label="${n} Rubine">${parts.length?parts.map(g=>`<span class="gem-pair" title="${g.name}: ${g.value} Rubine">${gem(g.color)}${g.count>1?`<small>×${coinAmount(g.count)}</small>`:''}</span>`).join(''):'<span class="gem-empty">'+gem('clear')+'<small>0</small></span>'}</span>`
+}
+
 const coinAmount=n=>n.toLocaleString(lang)
 export const item=n=>`<img class="item" src="assets/task${n}.webp" alt="">`
-export const pet=(type,stage=0)=>`<img class="pet" src="assets/pet${type}${stage}.webp" alt="${type?'Fuchs':'Drache'}">`
+export const heroSprite=(type,stage=0)=>`<img class="pet hero-sprite" src="assets/hero${type}${stage}.webp" alt="${type?'Abenteurer':'Abenteurerin'}">`
 const btn=(action,body,cls='',label='')=>`<button type="button" class="${cls}" data-do="${action}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${body}</button>`
 const edit=(action,label)=>btn(action,i('Pencil',17),'circle',label)
 const add=(action,label)=>btn(action,i('Plus',18)+label,'soft')
 const tab=(id,name,active)=>btn('pick:'+id,name,'tab '+(active?'active':''))
-const avatar=(s,c)=>`<span class="avatar p${c.pet}">${pet(c.pet,rank(s,c).stage)}</span>`
+const avatar=(s,c)=>`<span class="avatar p${c.hero}">${heroSprite(c.hero,rank(s,c).stage)}</span>`
 function selection(s,ui,all=false) {
   return `<div class="tabs">${all?tab('all','Alle',ui.filter==='all'):''}${s.children.map(c=>tab(c.id,avatar(s,c)+'<span>'+esc(c.name)+'</span>'+(c.running&&!all?'<small data-count="'+c.id+'">'+clock(c.balance)+'</small>':''),(all?ui.filter:ui.selected)===c.id)).join('')}</div>`
 }
@@ -33,24 +40,38 @@ export function header(s,ui) {
       ${themeToggle}${ui.kids?btn('parent',i('Users')+'<span>Eltern</span>','soft','Elternbereich'):btn('notifications',i(s.settings.notify?'BellRing':'Bell',21),'bell','Benachrichtigungen')+btn('kids',i('Gamepad2',21)+'<span>Kinderansicht</span>','soft mode','Kinderansicht')}
     </div></div>`
 }
-const fullHeart='<span class="heart" aria-hidden="true">♥</span>'
+export function heartGem(fraction=1,cls=''){
+  return `<span class="heart-gem ${cls}" style="--heart-fill:${Math.max(0,Math.min(1,fraction))*100}%" aria-hidden="true"><span class="heart-core"><span class="heart-liquid"></span></span></span>`
+}
 export function hearts(r,next=true){
-  const shown=Math.min(r.number,10)
-  const more=r.number-shown
+  const shown=Math.min(r.number,8),more=r.number-shown
   return `<div class="heart-rack" role="img" aria-label="${r.number} Herzcontainer${next&&r.next?', '+Math.floor(r.fraction*100)+' Prozent bis zum nächsten':''}">
-    ${fullHeart.repeat(shown)}${more?`<span class="heart-more" aria-hidden="true">+${more}</span>`:''}
-    ${next&&r.next?`<span class="heart heart-next" aria-hidden="true"><span>♥</span><span class="heart-fill" style="--heart-fill:${r.fraction*100}%">♥</span></span>`:''}</div>`
+    <div class="earned-hearts">${heartGem().repeat(shown)}${more?`<span class="heart-more" aria-hidden="true">+${more}</span>`:''}</div>
+    ${next&&r.next?`<div class="growing-heart">${heartGem(r.fraction,'active-heart')}</div>`:''}</div>`
+}
+function heartReward(s,c,xp){
+  const parts=heartParts(s,c,xp)
+  const full=parts.filter(p=>p>=1).length
+  const partial=parts.filter(p=>p<1)
+  return `<span class="heart-reward" role="img" aria-label="+${xp} Erfahrungspunkte">${full?heartGem()+(full>1?`<small>×${full}</small>`:''):''}${partial.map(p=>heartGem(p)).join('')}${!parts.length?heartGem(0):''}</span>`
+}
+const smallStamina=(fraction=1)=>`<span class="mini-stamina" style="--fill:${Math.min(1,Math.max(0,fraction))*100}%" aria-hidden="true"></span>`
+function timeReward(minutes){
+  const full=Math.floor(minutes/60),partial=(minutes%60)/60
+  return `<span class="time-reward" aria-label="+${minutes} Minuten Ausdauer">${full?smallStamina()+(full>1?`<small>×${full}</small>`:''):''}${partial?smallStamina(partial):''}<small>${minutes}′</small></span>`
+}
+function fragmentReward(pieces){
+  return `<span class="fragment-reward" aria-label="${pieces} Ausdauerfragmente">${smallStamina((pieces%PIECES_PER_RING||PIECES_PER_RING)/PIECES_PER_RING)}<small>♦${pieces}</small></span>`
 }
 function scene(s,c,childView=false) {
   const r=rank(s,c)
-  return `<div class="scene p${c.pet}">
+  return `<div class="scene p${c.hero}">
     <div class="identity"><div class="name"><h2 class="${c.name.length>9?'long':''}">${esc(c.name)}</h2><span class="level">Level ${r.number}</span></div>
       ${hearts(r)}
-      <div class="xp"><div class="track"><div style="width:${r.fraction*100}%"></div></div>
-      <strong>${c.xp} ${r.next?'/ '+r.next+' XP':'XP · Max.'}</strong></div>
-      ${childView?'':`<div class="pet-caption">${esc(petName(c))}</div>`}
+      ${childView?'':`<div class="xp xp-numeric"><strong>${c.xp} ${r.next?'/ '+r.next+' XP':'XP · Max.'}</strong></div>`}
+      ${childView?'':`<div class="pet-caption">${esc(heroName(c))}</div>`}
     </div>
-    <button class="hero" data-do="evolution:${c.id}" aria-label="Entwicklung von ${esc(petName(c))}">${pet(c.pet,r.stage)}${childView?`<span class="pet-nametag"><span>${esc(petName(c))}</span> ${i('ChevronRight',15)}</span>`:''}</button>
+    <button class="hero" data-do="evolution:${c.id}" aria-label="Entwicklung von ${esc(heroName(c))}">${heroSprite(c.hero,r.stage)}${childView?`<span class="pet-nametag"><span>${esc(heroName(c))}</span> ${i('ChevronRight',15)}</span>`:''}</button>
     ${childView?'':btn('profile:'+c.id,i('Ellipsis',21),'more','Profil von '+c.name+' bearbeiten')}
     </div>`
 }
@@ -73,10 +94,14 @@ export function hint(s,c) {
 export function staminaStatus(c,cap){
   return c.running?'Spielt':!c.balance?'Leer':c.balance>=cap?'Voll':'Regeneriert'
 }
+function staminaRing(r,n,count,extra=false){
+  return `<span class="stamina-ring ${extra?'extra-ring':''}" data-ring="${n}" style="--fill:${r.fill*100}%;--capacity:${r.capacity*100}%;--ring-index:${n};--ring-count:${count}" aria-hidden="true"></span>`
+}
 function stamina(s,c){
-  const r=rank(s,c),cap=r.cap*MIN,pct=c.balance/cap*100
+  const r=rank(s,c),cap=r.cap*MIN,pct=c.balance/cap*100,rings=staminaRings(r.cap,c.balance),shown=Math.min(3,rings.length),fragments=c.staminaPieces%PIECES_PER_RING
   return `<div class="stamina-board ${c.running?'playing':''}" data-stamina data-empty="${!c.balance}" data-low="${pct<15}">
-    <div class="stamina-dial" data-energy style="--energy:${pct}%" role="progressbar" aria-label="Ausdauer" aria-valuemin="0" aria-valuemax="${r.cap*60}" aria-valuenow="${Math.ceil(c.balance/1000)}">
+    <div class="stamina-dial" data-energy style="--rings:${shown}" role="progressbar" aria-label="Ausdauer" aria-valuemin="0" aria-valuemax="${r.cap*60}" aria-valuenow="${Math.ceil(c.balance/1000)}">
+      ${rings.slice(0,shown).map((ring,n)=>staminaRing(ring,n,shown)).join('')}
       <div class="stamina-center"><span>Ausdauer</span><strong data-clock>${clock(c.balance)}</strong></div>
     </div>
     <div class="stamina-readout">
@@ -84,14 +109,16 @@ function stamina(s,c){
       <strong class="stamina-status" data-status>${staminaStatus(c,cap)}</strong>
       <span class="stamina-cap">max. ${r.cap} Min.</span>
       <small class="regen-rate">${i('RefreshCw',15)} 1 Min. / ${r.factor} Min.</small>
+      <span class="fragment-progress" title="Vier Ausdauerfragmente ergeben einen zusätzlichen Stundenring" aria-label="${fragments} von 4 Ausdauerfragmenten">${Array.from({length:PIECES_PER_RING,RUBY_DENOMINATIONS},(_,n)=>`<span class="fragment-diamond ${n<fragments?'filled':''}" aria-hidden="true"></span>`).join('')}<small>${fragments}/4</small></span>
     </div>
+    ${rings.length>shown?`<div class="extra-rings">${rings.slice(shown).map((ring,n)=>staminaRing(ring,n+shown,shown,true)).join('')}</div>`:''}
   </div>`
 }
 function wallet(s,c,kids=false){
   const r=rank(s,c)
   return `<div class="wallet ${kids?'kid-wallet':''}">
-    <div class="wallet-value">${coin}<div><strong data-wallet>${coinAmount(c.wallet)}</strong><small>${kids?'Münzen':'Münzen · +'+r.allowance+' täglich'}</small></div></div>
-    <div class="wallet-actions">${kids?'':btn('coins:'+c.id,i('SlidersHorizontal',19),'circle','Münzen ändern für '+c.name)}
+    <div class="wallet-value"><div class="wallet-gems">${gems(c.wallet)}<div class="wallet-total"><strong data-wallet>${coinAmount(c.wallet)}</strong><small>Rubine${kids?'':' · '+rubyValue(c.wallet)+' virtuell · +'+r.allowance+' täglich'}</small></div></div></div>
+    <div class="wallet-actions">${kids?'':btn('coins:'+c.id,i('SlidersHorizontal',19),'circle','Rubine ändern für '+c.name)}
       ${btn('shop:'+c.id,i('Gift',19)+'Laden','soft','Laden für '+c.name)}</div>
   </div>`
 }
@@ -117,7 +144,7 @@ function card(s,c){
     ${customValues(s).map(a=>`<div class="reward stat-value"><div>${attrIcon(a)}<span>${esc(a.name)}</span></div><strong>${esc(attrText(a,r.values[a.id]))}</strong></div>`).join('')}
   </div></article>`
 }
-export const benefits=t=>`<span class="benefits">${t.xp?'<b>'+star+'+'+t.xp+' XP</b>':''}${t.minutes?'<b>'+i('Clock3',15)+'+'+t.minutes+' Min.</b>':''}${t.coins?'<b class="coin-benefit">'+coin+'+'+t.coins+'</b>':''}</span>`
+export const benefits=t=>`<span class="benefits">${t.xp?'<b>'+heartGem()+'+'+t.xp+' XP</b>':''}${t.minutes?'<b>'+smallStamina(t.minutes/60)+'+'+t.minutes+' Min.</b>':''}${t.coins?'<b class="coin-benefit">'+gems(t.coins)+'+'+t.coins+'</b>':''}${t.pieces?'<b>'+fragmentReward(t.pieces)+'</b>':''}</span>`
 function tasks(s,ui,kids=false) {
   return `<div class="taskgrid">${s.tasks.map(t=>{
     const content=item(t.icon)+'<span class="taskname">'+esc(t.name)+benefits(t)+'</span>'
@@ -153,7 +180,7 @@ function kidView(s,ui){
       ${s.tasks.map(t=>`<div class="kid-task" title="${esc(t.name)}">
         ${item(t.icon)}
         <div class="kid-taskname">${esc(t.name)}</div>
-        <div class="kid-prizes">${t.xp?`<span aria-label="${t.xp} Erfahrungspunkte">${star}+${t.xp}</span>`:''}${t.minutes?`<span aria-label="${t.minutes} Bonusminuten">${i('Clock3',15)}+${t.minutes}′</span>`:''}${t.coins?`<span class="coin-benefit" aria-label="${t.coins} Münzen">${coin}+${t.coins}</span>`:''}</div>
+        <div class="kid-prizes">${t.xp?heartReward(s,c,t.xp):''}${t.minutes?timeReward(t.minutes):''}${t.coins?gems(t.coins):''}${t.pieces?fragmentReward(t.pieces):''}</div>
       </div>`).join('')}
     </div></div>`:''}</section>`
 }
@@ -183,7 +210,7 @@ function settings(s){
   return `<div class="heading"><h1>Einstellungen</h1></div>
     <div class="settings">
     <section class="panel"><div class="panelhead"><h2>Kinder</h2>${add('profile','Kind')}</div>
-    ${s.children.map(c=>row(avatar(s,c),esc(c.name)+'<small>'+esc(petName(c))+' · '+c.age+' Jahre · Level '+rank(s,c).number+' · '+c.xp+' XP</small>',edit('profile:'+c.id,c.name+' bearbeiten'))).join('')}
+    ${s.children.map(c=>row(avatar(s,c),esc(c.name)+'<small>'+esc(heroName(c))+' · '+c.age+' Jahre · Level '+rank(s,c).number+' · '+c.xp+' XP</small>',edit('profile:'+c.id,c.name+' bearbeiten'))).join('')}
     </section>
     <section class="panel"><h2>Anzeige & Alarm</h2>
       ${row(i(s.settings.theme==='dark'?'Moon':'Sun'),'Erscheinungsbild<small>'+(s.settings.theme==='dark'?'Dunkel':'Hell')+'</small>',btn('theme',s.settings.theme==='dark'?'Hell':'Dunkel','soft',s.settings.theme==='dark'?'Hellmodus wählen':'Dark Mode wählen'))}
@@ -198,15 +225,16 @@ function settings(s){
     ${s.levels.map((l,n)=>{
       const values=valuesAt(s,n)
       const changes=s.attributes.filter(a=>l.mods[a.id]).map(a=>'<span class="mod-chip">'+esc(a.name)+' <b>'+esc(modText(a,l.mods[a.id]))+'</b></span>').join('')
-      return `<div class="level-line"><div class="level-line-title"><span class="heart level-heart" aria-hidden="true">♥</span><div><b>Level ${n+1}</b><small>Ab ${l.xp} XP</small></div>${edit('level:'+n,'Level '+(n+1)+' bearbeiten')}</div>
+      return `<div class="level-line"><div class="level-line-title">${heartGem(1,'level-heart')}<div><b>Level ${n+1}</b><small>Ab ${l.xp} XP</small></div>${edit('level:'+n,'Level '+(n+1)+' bearbeiten')}</div>
       <div class="mod-chips">${changes||'<small>Keine Änderungen</small>'}</div>
       <details class="effective-details"><summary>Effektive Werte</summary>${valueTable(s,values)}</details></div>`
     }).join('')}
     </section>
     <div class="stack">
     <section class="panel"><div class="panelhead"><h2>Belohnungsladen</h2>${add('product','Artikel')}</div>
-    <p>Preise in virtuellen Münzen für echte Belohnungen. Einkäufe werden von Eltern bestätigt.</p>
-    ${s.shop.map(p=>row(item(p.icon),esc(p.name)+'<small>'+p.price+' Münzen</small>',edit('product:'+p.id,p.name+' bearbeiten'))).join('')||'<p>Noch keine Artikel.</p>'}
+    <p>Preise in virtuellen Rubinen. 100 Rubine entsprechen 1 € virtuellem Taschengeld.</p>
+    <details class="ruby-legend"><summary>Rubinwerte</summary><div class="ruby-legend-grid">${[...RUBY_DENOMINATIONS].reverse().map(g=>`<div>${gem(g.color)}<div><b>${g.value}</b><small>${rubyValue(g.value)}</small></div></div>`).join('')}</div></details>
+    ${s.shop.map(p=>row(item(p.icon),esc(p.name)+'<small>'+p.price+' Rubine</small>',edit('product:'+p.id,p.name+' bearbeiten'))).join('')||'<p>Noch keine Artikel.</p>'}
     </section>
     <section class="panel"><h2>Lokale Daten</h2>
     <p>Alles bleibt in diesem Browser. Sichere deinen Stand vor einem Gerätewechsel oder dem Löschen von Websitedaten.</p>
@@ -255,25 +283,25 @@ export function formView(s,action,key,arg){
     case 'profile':return modal(c?'Profil bearbeiten':'Kind hinzufügen',nameInput(c?.name,24)+
       `<div class="pair">${num('Alter','age',c?.age??6,0,99)}
       <label>Geschlecht<select name="sex">${[['w','Weiblich'],['m','Männlich'],['x','Offen']].map(([value,label])=>`<option value="${value}" ${c?.sex===value?'selected':''}>${label}</option>`).join('')}</select></label></div>
-      <fieldset><legend>Begleiter</legend><div class="pair">${[0,1].map(n=>radio('pet',n,(c?.pet??0)===n,pet(n)+(n?'Fuchs':'Drache'))).join('')}</div></fieldset><label>Name des Begleiters<input name="petName" maxlength="24" value="${esc(c?.petName||'')}" placeholder="z. B. Funkel" autocomplete="off"></label>`,'Speichern',c&&s.children.length>1)
+      <fieldset><legend>Held wählen</legend><div class="pair">${[0,1].map(n=>radio('hero',n,(c?.hero??0)===n,heroSprite(n)+(n?'Abenteurer':'Abenteurerin'))).join('')}</div></fieldset><label>Name des Helden<input name="heroName" maxlength="24" value="${esc(c?.heroName||'')}" placeholder="z. B. Funkel" autocomplete="off"></label>`,'Speichern',c&&s.children.length>1)
     case 'task':{
       const t=s.tasks.find(t=>t.id===key)
       return modal(t?'Aufgabe bearbeiten':'Neue Aufgabe',nameInput(t?.name)+
-        '<div class="pair">'+num('XP','xp',t?.xp??10,0,9999)+num('Bonusminuten','minutes',t?.minutes??0)+num('Bonusmünzen','coins',t?.coins??1,0,9999)+'</div>'+
+        '<div class="pair">'+num('XP','xp',t?.xp??10,0,9999)+num('Bonusminuten','minutes',t?.minutes??0)+num('Bonusrubine','coins',t?.coins??10,0,MAX_TASK_RUBIES)+num('Ausdauerfragmente (4 = 1 Ring)','pieces',t?.pieces??0,0,MAX_PIECES)+'</div>'+
         '<fieldset><legend>Symbol</legend><div class="choices">'+Array.from({length:9},(_,n)=>radio('icon',n,(t?.icon??0)===n,item(n)+'<span class="sr">Symbol '+(n+1)+'</span>')).join('')+'</div></fieldset>','Speichern',!!t)
     }
     case 'product':{
       const p=s.shop.find(p=>p.id===key)
-      return modal(p?'Artikel bearbeiten':'Neuer Artikel',nameInput(p?.name,32)+num('Preis in Münzen','price',p?.price??10,1,999999)+
+      return modal(p?'Artikel bearbeiten':'Neuer Artikel',nameInput(p?.name,32)+num('Preis in Rubinen','price',p?.price??100,1,MAX_PRICE)+
         '<fieldset><legend>Symbol</legend><div class="choices">'+Array.from({length:9},(_,n)=>radio('icon',n,(p?.icon??3)===n,item(n)+'<span class="sr">Symbol '+(n+1)+'</span>')).join('')+'</div></fieldset>','Speichern',!!p)
     }
-    case 'coins':return modal(esc(c.name)+' · Münzen',
-      '<p>Guthaben: '+coinAmount(c.wallet)+' Münzen. Änderungen sind rein virtuell.</p><div class="pair">'+
+    case 'coins':return modal(esc(c.name)+' · Rubine',
+      '<p>Guthaben: '+coinAmount(c.wallet)+' Rubine. 100 Rubine entsprechen 1 € virtuellem Taschengeld.</p><div class="pair">'+
       radio('sign',-1,false,i('Minus',17)+'Abziehen')+radio('sign',1,true,i('Plus',17)+'Hinzufügen')+'</div>'+
-      num('Münzen','coins',5,1,999999),'Anwenden')
+      num('Rubine','coins',50,1,MAX_PRICE),'Anwenden')
     case 'shop':return modal(esc(c.name)+' · Laden',
-      `<div class="shop-balance">${coin}<strong>${coinAmount(c.wallet)}</strong><span>Münzen</span></div>
-      <div class="shop-list">${s.shop.map(p=>`<div class="shop-product">${item(p.icon)}<div><strong>${esc(p.name)}</strong><small>${coin} ${coinAmount(p.price)}</small></div>
+      `<div class="shop-balance">${gems(c.wallet)}<strong>${coinAmount(c.wallet)}</strong><span>Rubine</span></div>
+      <div class="shop-list">${s.shop.map(p=>`<div class="shop-product">${item(p.icon)}<div><strong>${esc(p.name)}</strong><small>${gems(p.price)} <span>${coinAmount(p.price)} Rubine${arg==='view'?'':' · '+rubyValue(p.price)+' virtuell'}</span></small></div>
         ${arg==='view'?'<span class="shop-availability">'+(c.wallet>=p.price?i('ListChecks',20):i('Clock3',20))+'</span>':`<button type="button" class="soft" data-do="buy:${c.id}:${p.id}" aria-label="${esc(p.name)} kaufen" ${p.price>c.wallet?'disabled':''}>Kaufen</button>`}</div>`).join('')||'<p>Der Laden ist noch leer.</p>'}</div>`,null)
     case 'adjust':return modal(esc(c.name)+' · Spielzeit',
       '<p>Aktuell '+clock(c.balance)+' von '+rank(s,c).cap+' Minuten. Änderungen gelten bis zur Levelgrenze.</p><div class="pair">'+
@@ -295,7 +323,7 @@ export function formView(s,action,key,arg){
       const kindLabels={daily:'Tageskontingent (einlösbar)',value:'Freier Zahlenwert'}
       return modal(a?'Basiswert bearbeiten':'Neues Attribut',
         (system?'<h3>'+esc(a.name)+'</h3>':nameInput(a?.name,32))+
-        (a?'<p>'+esc(type.label)+(kind==='time'?' · Maximale Ausdauer (Spielzeit in Minuten).':kind==='recharge'?' · Minuten Pause je 1 Minute Spielzeit. Kleinere Werte laden schneller.':kind==='currency'?' · Tägliche Gutschrift auf das Münzkonto. Nicht ausgegebene Münzen bleiben erhalten.':kind==='daily'?' · Wird täglich um Mitternacht aufgefüllt.':' · Wird in der Übersicht angezeigt.')+'</p>':
+        (a?'<p>'+esc(type.label)+(kind==='time'?' · Maximale Ausdauer (Spielzeit in Minuten).':kind==='recharge'?' · Minuten Pause je 1 Minute Spielzeit. Kleinere Werte laden schneller.':kind==='currency'?' · Tägliche Gutschrift auf das Rubinkonto. Nicht ausgegebene Rubine bleiben erhalten.':kind==='daily'?' · Wird täglich um Mitternacht aufgefüllt.':' · Wird in der Übersicht angezeigt.')+'</p>':
         '<label>Attributtyp<select name="kind">'+Object.entries(kindLabels).map(([v,label])=>`<option value="${v}">${label}</option>`).join('')+'</select></label><p data-kind-help>Jeden Tag verfügbar und im Elternbereich einlösbar.</p>')+
         num('Basiswert'+(attrUnit(a||{kind})?' ('+esc(attrUnit(a||{kind}))+')':''),'base',a?.base??1,type.min,type.max)+
         (!a||kind==='value'?'<label data-unit-field '+(kind==='value'?'':'hidden')+'>Einheit (optional)<input name="unit" maxlength="16" value="'+esc(a?.unit||'')+'" placeholder="z. B. Sterne"></label>':'')+
@@ -312,8 +340,8 @@ export function formView(s,action,key,arg){
     }
     case 'evolution':{
       const r=rank(s,c)
-      return modal(esc(petName(c)),'<div class="stages">'+[1,3,5].map((level,n)=>`<div class="${r.stage===n?'active':''} ${r.stage<n?'future':''}">${pet(c.pet,n)}Level ${level}</div>`).join('')+'</div>'+
-        '<p>'+esc(c.name)+' · '+c.xp+' XP'+(r.stage===2?' · Voll entwickelt!':s.levels[r.stage?4:2]?' · Noch '+(s.levels[r.stage?4:2].xp-c.xp)+' XP bis zur nächsten Entwicklung.':'')+'</p>',null)
+      return modal(esc(heroName(c)),'<div class="stages">'+[1,3,5].map((level,n)=>`<div class="${r.stage===n?'active':''} ${r.stage<n?'future':''}">${heroSprite(c.hero,n)}Level ${level}</div>`).join('')+'</div>'+
+        '<p>'+esc(c.name)+' · '+c.xp+' XP'+(r.stage===2?' · Waldwächter-Stufe erreicht!':s.levels[r.stage?4:2]?' · Noch '+(s.levels[r.stage?4:2].xp-c.xp)+' XP bis zur nächsten Entwicklung.':'')+'</p>',null)
     }
   }
 }
