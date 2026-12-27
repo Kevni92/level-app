@@ -72,7 +72,7 @@ function open(html,action,key,arg){
   dialog.scrollTop=0
 }
 function alarm(c,expiry){
-  const text=c.name+'s Spielzeit ist vorbei.'
+  const text='Spielzeit vorbei für '+c.name+'!'
   const tag=c.id+'-'+expiry
   const el=document.createElement('div')
   el.innerHTML=icon('AlarmClock')+'<span>'+esc(text)+'</span><button data-do="dismiss">OK</button>'
@@ -108,6 +108,10 @@ function sync(){
 }
 function tick(){
   sync()
+  for(const badge of document.querySelectorAll('[data-count]')){
+    const c=state.children.find(c=>c.id===badge.dataset.count)
+    if(c)badge.textContent=clock(c.balance)
+  }
   for(const el of document.querySelectorAll('[data-child]')){
     const c=state.children.find(c=>c.id===el.dataset.child)
     if(!c)continue
@@ -177,6 +181,7 @@ document.addEventListener('click',async e=>{
       render();return
     case 'toggle':
       if(!c?.balance)return
+      ui.selected=c.id
       c.running=!c.running
       record(s,c,now,c.running?'Timer gestartet':'Timer pausiert',clock(c.balance)+' übrig','timer')
       save();return
@@ -312,7 +317,10 @@ dialog.addEventListener('submit',async e=>{
       message='Sicherung geladen'
       break
   }
-  for(const child of state.children)settle(state,child,Date.now())
+  for(const child of state.children){
+    const expiry=settle(state,child,Date.now())
+    if(expiry!==null)alarm(child,expiry)
+  }
   dialog.close()
   save()
   toast(message)

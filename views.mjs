@@ -18,9 +18,8 @@ const edit=(action,label)=>btn(action,i('Pencil',17),'circle',label)
 const add=(action,label)=>btn(action,i('Plus',18)+label,'soft')
 const tab=(id,name,active)=>btn('pick:'+id,name,'tab '+(active?'active':''))
 const avatar=(s,c)=>`<span class="avatar p${c.pet}">${pet(c.pet,rank(s,c).stage)}</span>`
-const amount=(label,n,attr)=>`<label>${label}<input type="number" inputmode="numeric" name="${attr}" required value="${n}" min="0" max="1440"></label>`
 function selection(s,ui,all=false) {
-  return `<div class="tabs">${all?tab('all','Alle',ui.filter==='all'):''}${s.children.map(c=>tab(c.id,avatar(s,c)+esc(c.name),(all?ui.filter:ui.selected)===c.id)).join('')}</div>`
+  return `<div class="tabs">${all?tab('all','Alle',ui.filter==='all'):''}${s.children.map(c=>tab(c.id,avatar(s,c)+'<span>'+esc(c.name)+'</span>'+(c.running&&!all?'<small data-count="'+c.id+'">'+clock(c.balance)+'</small>':''),(all?ui.filter:ui.selected)===c.id)).join('')}</div>`
 }
 export function header(s,ui) {
   return `<div class="shell toolbar"><div class="brand">${star}Level<span>bande</span></div>
@@ -85,7 +84,7 @@ function dashboard(s,ui){
   return `<div class="heading"><h1>Familienübersicht</h1><span class="date">${i('CalendarDays',18)}${dateText(Date.now())}</span></div>
     <div class="mobileSelect">${selection(s,ui)}</div>
     <section class="cards">${s.children.map(c=>card(s,c)).join('')}</section>
-    <div class="section-title"><h2>Aufgaben vergeben</h2>${selection(s,ui)}
+    <div class="section-title"><h2>Aufgaben <span class="desktop-label">vergeben</span><span class="mobile-label">für ${esc(s.children.find(c=>c.id===ui.selected).name)}</span></h2>${selection(s,ui)}
       ${btn('page:tasks','Verwalten'+i('ChevronRight',17),'link')}</div>
     ${tasks(s,ui)}`
 }

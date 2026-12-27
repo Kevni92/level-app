@@ -74,7 +74,7 @@ export function changeTime(s,c,delta) {
 }
 export function signedTime(ms) {
   const sec=Math.round(Math.abs(ms)/1000)
-  return (ms<0?'−':'+')+(sec>=60?Math.floor(sec/60)+' Min. ':'')+(sec%60||sec===0?(sec%60)+' Sek.':'').trim()
+  return ((ms<0?'−':'+')+(sec>=60?Math.floor(sec/60)+' Min. ':'')+(sec%60||sec===0?(sec%60)+' Sek.':'')).trim()
 }
 export function grant(s,c,t,now) {
   const old=rank(s,c)
