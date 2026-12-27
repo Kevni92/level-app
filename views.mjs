@@ -1,5 +1,5 @@
 import {icon as i} from './icons.mjs'
-import {rank,left,MIN,day,reversible} from './model.mjs'
+import {rank,left,MIN,day,reversible,valuesAt,attrText,modText,attributeTypes,attrUnit,dailyRewards,customValues} from './model.mjs'
 import {permission} from './alerts.mjs'
 
 const nav=[['home','LayoutGrid','Übersicht'],['tasks','ListChecks','Aufgaben'],['history','History','Verlauf'],['settings','Settings','Einstellungen']]
@@ -43,11 +43,13 @@ function scene(s,c,childView=false) {
     ${childView?'':btn('profile:'+c.id,i('Ellipsis',21),'more','Profil von '+c.name+' bearbeiten')}
     </div>`
 }
+const attrIcon=(a,size=24)=>a.kind==='time'?i('Gamepad2',size):a.kind==='recharge'?i('RefreshCw',size):a.kind==='daily'?(a.name.toLowerCase()==='süßigkeiten'?item(8):i('Gift',size)):i('Star',size)
 function rewards(s,c,kids){
-  return s.rewards.map((r,j)=>{
-    const total=r.limits[rank(s,c).index],avail=left(s,c,r)
+  const values=rank(s,c).values
+  return dailyRewards(s).map(r=>{
+    const total=values[r.id],avail=left(s,c,r)
     return `<div class="reward">
-      <div>${j?i('Gift'):item(8)}<span>${esc(r.name)}</span><strong>${avail} / ${total}</strong></div>
+      <div>${attrIcon(r)}<span>${esc(r.name)}</span><strong>${avail} / ${total}</strong></div>
       ${kids?'<span>heute übrig</span>':`<button data-do="redeem:${c.id}:${r.id}" ${!avail?'disabled':''}>${avail?'Einlösen':'Verbraucht'}${avail?i('ChevronRight',16):''}</button>`}
     </div>`
   }).join('')
@@ -55,7 +57,7 @@ function rewards(s,c,kids){
 export function hint(s,c) {
   if(c.running)return 'Läuft bis '+new Date(c.anchor+c.balance).toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' Uhr'
   if(c.balance>=rank(s,c).cap*MIN)return 'Zeitkonto voll'
-  return '+1 Min. in '+clock(s.settings.factor*MIN-c.carry)
+  return '+1 Min. in '+clock(rank(s,c).factor*MIN-c.carry)
 }
 function handheld(s,c){
   const cap=rank(s,c).cap*MIN
@@ -87,6 +89,7 @@ function card(s,c){
       <small class="timer-hint">${i(c.running?'Clock3':'RefreshCw',14)} <span data-hint>${hint(s,c)}</span></small>
     </div>
     ${rewards(s,c,false)}
+    ${customValues(s).map(a=>`<div class="reward stat-value"><div>${attrIcon(a)}<span>${esc(a.name)}</span></div><strong>${esc(attrText(a,r.values[a.id]))}</strong></div>`).join('')}
   </div></article>`
 }
 export const benefits=t=>`<span class="benefits">${t.xp?'<b>'+star+'+'+t.xp+' XP</b>':''}${t.minutes?'<b>'+i('Clock3',15)+'+'+t.minutes+' Min.</b>':''}</span>`
@@ -115,10 +118,10 @@ function kidView(s,ui){
         ${handheld(s,c)}
         <div class="kid-timer-status">${i(c.running?'Clock3':'RefreshCw',15)} <span data-hint>${hint(s,c)}</span></div>
       </div>
-      ${s.rewards.length?`<div class="kid-rewards">${s.rewards.map((reward,j)=>{
+      ${dailyRewards(s).length||customValues(s).length?`<div class="kid-rewards">${dailyRewards(s).map(reward=>{
         const n=left(s,c,reward)
-        return `<div class="kid-reward" aria-label="${esc(reward.name)}: ${n} übrig">${j?i('Gift',40):item(8)}<div><div class="reward-count">× ${n}</div><span>${esc(reward.name)}</span></div></div>`
-      }).join('')}</div>`:''}
+        return `<div class="kid-reward" aria-label="${esc(reward.name)}: ${n} übrig">${attrIcon(reward,40)}<div><div class="reward-count">× ${n}</div><span>${esc(reward.name)}</span></div></div>`
+      }).join('')}${customValues(s).map(a=>`<div class="kid-reward">${attrIcon(a,40)}<div><div class="reward-count">${esc(attrText(a,r.values[a.id]))}</div><span>${esc(a.name)}</span></div></div>`).join('')}</div>`:''}
     </div>
     ${s.tasks.length?`<div class="kid-section"><h2>${i('ListChecks',23)} Aufgaben</h2><div class="kid-taskgrid">
       ${s.tasks.map(t=>`<div class="kid-task" title="${esc(t.name)}">
@@ -156,20 +159,25 @@ function settings(s){
     <section class="panel"><div class="panelhead"><h2>Kinder</h2>${add('profile','Kind')}</div>
     ${s.children.map(c=>row(avatar(s,c),esc(c.name)+'<small>'+esc(petName(c))+' · '+c.age+' Jahre · Level '+rank(s,c).number+' · '+c.xp+' XP</small>',edit('profile:'+c.id,c.name+' bearbeiten'))).join('')}
     </section>
-    <section class="panel"><h2>Spielzeit & Alarm</h2>
-      ${row(i('RefreshCw'),'Aufladen<small>'+s.settings.factor+' Min. Pause für 1 Min. Spielzeit</small>',edit('factor','Aufladen ändern'))}
+    <section class="panel"><h2>Anzeige & Alarm</h2>
       ${row(i(s.settings.theme==='dark'?'Moon':'Sun'),'Erscheinungsbild<small>'+(s.settings.theme==='dark'?'Dunkel':'Hell')+'</small>',btn('theme',s.settings.theme==='dark'?'Hell':'Dunkel','soft',s.settings.theme==='dark'?'Hellmodus wählen':'Dark Mode wählen'))}
       ${row(i('Bell'),'Benachrichtigungen<small>'+(s.settings.notify&&permission()==='granted'?'Aktiv':'Aus')+' · Ton '+(s.settings.sound?'an':'aus')+'</small>',edit('notifications','Alarm einstellen'))}
     </section>
-    <section class="panel"><div class="panelhead"><h2>Level</h2>${s.levels.length<100?add('newlevel','Level'):''}</div>
-    <p>Die XP gelten insgesamt. Das Zeitkonto wächst bis zur jeweiligen Grenze.</p>
-    ${s.levels.map((l,n)=>row(star,'Level '+(n+1)+'<small>Ab '+l.xp+' XP · max. '+l.cap+' Min.</small>',edit('level:'+n,'Level '+(n+1)+' bearbeiten'))).join('')}
+    <section class="panel attr-panel"><div class="panelhead"><h2>Level 0 · Basiswerte</h2>${add('attribute','Attribut')}</div>
+    <p>Gemeinsame Ausgangswerte für alle Kinder. Level verändern diese Werte.</p>
+    ${s.attributes.map(a=>row(attrIcon(a),esc(a.name)+'<small>'+esc(attributeTypes[a.kind].label)+' · <b>'+esc(attrText(a,a.base))+'</b></small>',edit('attribute:'+a.id,a.name+' bearbeiten'))).join('')}
+    </section>
+    <section class="panel level-panel"><div class="panelhead"><h2>Level</h2>${s.levels.length<100?add('newlevel','Level'):''}</div>
+    <p>Modifikatoren werden aufaddiert und an alle folgenden Level vererbt.</p>
+    ${s.levels.map((l,n)=>{
+      const values=valuesAt(s,n)
+      const changes=s.attributes.filter(a=>l.mods[a.id]).map(a=>'<span class="mod-chip">'+esc(a.name)+' <b>'+esc(modText(a,l.mods[a.id]))+'</b></span>').join('')
+      return `<div class="level-line"><div class="level-line-title">${star}<div><b>Level ${n+1}</b><small>Ab ${l.xp} XP</small></div>${edit('level:'+n,'Level '+(n+1)+' bearbeiten')}</div>
+      <div class="mod-chips">${changes||'<small>Keine Änderungen</small>'}</div>
+      <details class="effective-details"><summary>Effektive Werte</summary>${valueTable(s,values)}</details></div>`
+    }).join('')}
     </section>
     <div class="stack">
-    <section class="panel"><div class="panelhead"><h2>Belohnungen</h2>${add('reward','Neu')}</div>
-    <p>Jeden Tag um Mitternacht wieder verfügbar.</p>
-    ${s.rewards.map((r,n)=>row(n?i('Gift'):item(8),esc(r.name)+'<small>Pro Level festlegen</small>',edit('reward:'+r.id,r.name+' bearbeiten'))).join('')}
-    </section>
     <section class="panel"><h2>Lokale Daten</h2>
     <p>Alles bleibt in diesem Browser. Sichere deinen Stand vor einem Gerätewechsel oder dem Löschen von Websitedaten.</p>
     <div class="actions">${btn('export',i('Download',18)+'Sichern','soft')}${btn('import',i('Upload',18)+'Einlesen','soft')}</div>
@@ -191,6 +199,26 @@ export function modal(title,body,save='Speichern',del=false){
     <div class="form-actions">${del?btn('delete',i('Trash2',18)+'Löschen','danger'):''}
       ${save?`<button class="primary" type="submit">${save}</button>`:''}</div></form>`
 }
+function valueTable(s,values){
+  return `<dl class="effective-values">${s.attributes.map(a=>`<div><dt>${esc(a.name)}</dt><dd>${esc(attrText(a,values[a.id]))}</dd></div>`).join('')}</dl>`
+}
+export function modifierRow(s,n,a,delta){
+  const before=valuesAt(s,n-1)[a.id]
+  return `<div class="modifier-row" data-mod-row="${a.id}">
+    <div class="modifier-heading">${attrIcon(a,20)}<strong>${esc(a.name)}</strong>${btn('removeMod:'+a.id,i('X',17),'circle',a.name+' entfernen')}</div>
+    <div class="modifier-edit"><span class="modifier-value"><small>Vorher</small><b>${esc(attrText(a,before))}</b></span>
+    <div class="modifier-input"><label for="mod-${a.id}">Änderung${attrUnit(a)?' ('+esc(attrUnit(a))+')':''}</label><div class="signed-input"><select name="sign:${a.id}" aria-label="Vorzeichen für ${esc(a.name)}"><option value="1" ${delta>=0?'selected':''}>+</option><option value="-1" ${delta<0?'selected':''}>−</option></select><input id="mod-${a.id}" type="number" inputmode="numeric" name="mod:${a.id}" value="${Math.abs(delta)}" min="0" max="${attributeTypes[a.kind].max}" required></div></div>
+    <span class="modifier-value"><small>Danach</small><b data-mod-result="${a.id}">${esc(attrText(a,before+delta))}</b></span></div>
+    </div>`
+}
+export function modifierOptions(s,chosen){
+  return '<option value="">Attribut auswählen …</option>'+s.attributes.filter(a=>!chosen.includes(a.id)).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')
+}
+export function modifierPreview(s,n,mods){
+  const values=valuesAt(s,n-1)
+  for(const a of s.attributes)values[a.id]+=mods[a.id]||0
+  return valueTable(s,values)
+}
 export function formView(s,action,key,arg){
   const c=s.children.find(c=>c.id===key)
   switch(action){
@@ -208,18 +236,27 @@ export function formView(s,action,key,arg){
       '<p>Aktuell '+clock(c.balance)+' von '+rank(s,c).cap+' Minuten. Änderungen gelten bis zur Levelgrenze.</p><div class="pair">'+
       radio('sign',-1,arg==='minus',i('Minus',17)+'Abziehen')+radio('sign',1,arg==='plus',i('Plus',17)+'Hinzufügen')+'</div>'+
       num('Minuten','minutes',5,1)+'<div class="actions">'+[1,5,10,15,30].map(n=>btn('minutes:'+n,n+'','soft')).join('')+'</div>','Anwenden')
-    case 'factor':return modal('Spielzeit aufladen',num('Minuten Pause für 1 Minute Spielzeit','factor',s.settings.factor,1,120)+'<p>Während ein Timer läuft, lädt sich sein Konto nicht auf.</p>')
     case 'level':case 'newlevel':{
       const n=key===undefined?s.levels.length:Number(key)
-      const l=s.levels[n],prev=s.levels[n-1]
-      return modal('Level '+(n+1), (n?num('Ab insgesamt so vielen XP','xp',l?.xp??prev.xp+100,prev.xp+1,s.levels[n+1]?.xp-1||9999999):'<p>Jedes Kind beginnt bei 0 XP.</p>')+
-        num('Maximale Spielzeit in Minuten','cap',l?.cap??Math.min(1440,prev.cap+15),1)+
-        '<p>Sinkt die Grenze, wird überschüssige Spielzeit gekürzt.</p>','Speichern',n>0&&n===s.levels.length-1)
+      const l=s.levels[n],prev=s.levels[n-1],mods=l?.mods||{}
+      return modal('Level '+(n+1),(n?num('Ab insgesamt so vielen XP','xp',l?.xp??prev.xp+100,prev.xp+1,s.levels[n+1]?.xp-1||9999999):'<p>Startlevel ab 0 XP. Ohne Änderungen gelten die Basiswerte aus Level 0.</p>')+
+        '<section class="modifier-section"><h3>Modifikatoren</h3><p>Positive und negative Änderungen zum vorherigen Level.</p><div id="modifier-rows">'+
+        s.attributes.filter(a=>Object.hasOwn(mods,a.id)).map(a=>modifierRow(s,n,a,mods[a.id])).join('')+
+        '</div><div class="modifier-add"><label class="sr" for="modifier-select">Attribut zuweisen</label><select id="modifier-select">'+modifierOptions(s,Object.keys(mods))+'</select>'+btn('addMod',i('Plus',18),'soft','Modifikator hinzufügen')+'</div></section>'+
+        '<section class="effective-preview"><h3>Wirksam auf diesem Level</h3><div id="modifier-preview">'+modifierPreview(s,n,mods)+'</div></section>'+
+        '<p>Sinkt das Spielzeit-Limit, wird überschüssiges Guthaben gekürzt.</p>','Speichern',n>0&&n===s.levels.length-1)
     }
-    case 'reward':{
-      const r=s.rewards.find(r=>r.id===key)
-      return modal(r?'Belohnung bearbeiten':'Neue Belohnung',nameInput(r?.name,32)+
-        '<p>Wie oft darf jedes Kind die Belohnung pro Tag einlösen?</p><div class="pair">'+s.levels.map((_,n)=>num('Level '+(n+1),'limit'+n,r?.limits[n]??1,0,99)).join('')+'</div>','Speichern',!!r)
+    case 'attribute':{
+      const a=s.attributes.find(a=>a.id===key),system=a&&['time','recharge'].includes(a.kind)
+      const kind=a?.kind||'daily',type=attributeTypes[kind]
+      const kindLabels={daily:'Tageskontingent (einlösbar)',value:'Freier Zahlenwert'}
+      return modal(a?'Basiswert bearbeiten':'Neues Attribut',
+        (system?'<h3>'+esc(a.name)+'</h3>':nameInput(a?.name,32))+
+        (a?'<p>'+esc(type.label)+(kind==='time'?' · Maximales Zeitguthaben des Timers.':kind==='recharge'?' · Minuten Pause je 1 Minute Spielzeit. Kleinere Werte laden schneller.':kind==='daily'?' · Wird täglich um Mitternacht aufgefüllt.':' · Wird in der Übersicht angezeigt.')+'</p>':
+        '<label>Attributtyp<select name="kind">'+Object.entries(kindLabels).map(([v,label])=>`<option value="${v}">${label}</option>`).join('')+'</select></label><p data-kind-help>Jeden Tag verfügbar und im Elternbereich einlösbar.</p>')+
+        num('Basiswert'+(attrUnit(a||{kind})?' ('+esc(attrUnit(a||{kind}))+')':''),'base',a?.base??1,type.min,type.max)+
+        (!a||kind==='value'?'<label data-unit-field '+(kind==='value'?'':'hidden')+'>Einheit (optional)<input name="unit" maxlength="16" value="'+esc(a?.unit||'')+'" placeholder="z. B. Sterne"></label>':'')+
+        '<p>Alle folgenden Level übernehmen den Basiswert und ihre Modifikatoren.</p>','Speichern',!!a&&!system)
     }
     case 'notifications':{
       const p=permission()

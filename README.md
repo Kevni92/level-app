@@ -8,8 +8,8 @@ Im Elternbereich unter **Einstellungen** die beiden Beispielprofile anpassen ode
 
 * Neue Profile starten mit 30 Minuten, begrenzt durch Level 1. Das Konto lädt in jeder Spielpause um eine Minute je vier Minuten auf. Pausenanteile bleiben bis zur nächsten Gutschrift erhalten, am Limit verfällt die weitere Ladezeit.
 * Timer zählen Minuten und Sekunden. Die Uhr läuft auch bei geschlossenem Tab weiter. Ein leeres Konto pausiert automatisch und hat keinen Einfluss auf die XP. Der Timer steuert keine Konsole.
-* Die XP-Schwellen und Zeitlimits gelten für alle Kinder und sind anpassbar. Bonuszeit wird nach einem möglichen Aufstieg gutgeschrieben und bleibt innerhalb des Limits. Auf Level 3 und 5 entwickeln sich die Begleiter.
-* Weitere Belohnungen sind täglich pro Level einstellbar. Um Mitternacht werden die Einlösungen zurückgesetzt. Das Zeitkonto wird unabhängig davon weitergeführt.
+* XP-Schwellen und Attribute gelten für alle Kinder und sind anpassbar. Bonuszeit wird nach einem möglichen Aufstieg gutgeschrieben und bleibt innerhalb des Limits. Auf Level 3 und 5 entwickeln sich die Begleiter.
+* Tageskontingente (z. B. Süßigkeiten) können als Attribute angelegt und eingelöst werden. Um Mitternacht werden die Einlösungen zurückgesetzt. Das Zeitkonto wird unabhängig davon weitergeführt.
 * In der Kinderansicht sind die Bedienelemente ausgeblendet. Der Wechsel zurück zu den Eltern ist nicht per PIN geschützt.
 
 ## Handy und Daten
@@ -29,3 +29,12 @@ Schrift Nunito (SIL OFL) und Lucide-Symbole, Lizenztexte im Verzeichnis assets. 
 ## Darstellung
 
 Der Sonne-/Mond-Schalter wechselt zwischen heller und dunkler Oberfläche, auch im Kindermodus. Die Auswahl wird lokal gespeichert. Im Kinderprofil können die Begleiter einen eigenen Namen bekommen. Der Timer erscheint auf einer illustrierten Fantasy-Handheld-Konsole mit Live-Anzeige und einer Balkenanzeige für das Zeitguthaben. Die Kinderansicht nutzt große Aufgabenbilder und kurze Beschriftungen. Buchungen und Timer-Steuerung bleiben im Elternbereich.
+
+
+## Attribute und Level
+
+Unter **Einstellungen → Level 0 · Basiswerte** werden Attribute einmal definiert: Name, Typ, Ausgangswert und bei freien Zahlenwerten optional eine Einheit. Die Systemattribute Spielzeit-Limit und Aufladeintervall sind fest mit der Timer-Logik verbunden. Kleinere Aufladeintervalle laden schneller. Tageskontingente sind einlösbar und werden täglich zurückgesetzt; freie Zahlenwerte werden als Statuswerte angezeigt.
+
+Level 0 ist ausschließlich die Konfigurationsbasis; alle Kinder starten wie bisher auf Level 1 mit 0 XP. Ein Level speichert nur seine XP-Schwelle und eine Zuordnung von Attribut-IDs zu vorzeichenbehafteten ganzzahligen Änderungen. Ohne Eintrag wird der bisherige Wert übernommen. Effektiver Wert = Basiswert + Summe aller Änderungen bis zum erreichten Level. Beispiel: 60 Min. Basis, Level 2 +15 Min., Level 3 +15 Min. ergeben 60, 75 und 90 Min. Die Änderung eines Basiswerts wirkt auf alle folgenden Level. Ungültige effektive Werte (auch in späteren Leveln) werden beim Speichern abgelehnt. Sinkt das Zeitlimit, wird überschüssiges Guthaben gekürzt.
+
+Vorhandene V1-Daten und JSON-Sicherungen werden automatisch zu V2 migriert. Absolute Limits werden in kumulative Differenzen umgerechnet; die erreichten Werte, XP, Profile, Einlösungen und Timer bleiben erhalten. Die ursprünglichen V1-Browserdaten werden nicht überschrieben; ab der Migration wird der neue Schlüssel verwendet.

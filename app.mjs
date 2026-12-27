@@ -1,10 +1,10 @@
-import {MIN,id,day,profile,fresh,rank,record,settle,changeTime,signedTime,grant,redeem,undo,verify} from './model.mjs'
-import {content,header,modal,formView,esc,pet,hint,clock,star} from './views.mjs'
+import {MIN,id,day,profile,fresh,rank,record,settle,changeTime,signedTime,grant,redeem,undo,verify,migrate,valuesAt,attrText,attributeTypes,attributeIssues,rebaseCarry} from './model.mjs'
+import {content,header,modal,formView,esc,pet,hint,clock,star,modifierRow,modifierOptions,modifierPreview} from './views.mjs'
 import {keepAwake,permission,unlockSound,alertUser} from './alerts.mjs'
 import {icon} from './icons.mjs'
 
 const $=q=>document.querySelector(q)
-const dialog=$('#modal'), box=$('#toast'), key='levelbande.v1'
+const dialog=$('#modal'), box=$('#toast'), key='levelbande.v2', legacyKey='levelbande.v1'
 const ui={page:'home',kids:false,filter:'all',limit:50}
 let state, previous, context, backup, toastTimer, storage=true
 function warn(message){
@@ -33,10 +33,13 @@ function start(){
   const profiles=firstRun()
   try{
     previous=localStorage.getItem(key)
-    if(previous){
-      const loaded=JSON.parse(previous)
+    const saved=previous??localStorage.getItem(legacyKey)
+    if(saved){
+      const loaded=JSON.parse(saved)
       if(!verify(loaded))throw Error()
-      state=loaded
+      const migrated=migrate(loaded)
+      if(!verify(migrated))throw Error()
+      state=migrated
     }
   }catch{
     storage=false
@@ -70,6 +73,7 @@ function open(html,action,key,arg){
   dialog.innerHTML=html
   if(!dialog.open)dialog.showModal()
   dialog.scrollTop=0
+  if(['level','newlevel'].includes(action))refreshModifiers()
 }
 function alarm(c,expiry){
   const text='Spielzeit vorbei für '+c.name+'!'
@@ -89,8 +93,9 @@ function sync(){
         const loaded=JSON.parse(data)
         if(verify(loaded)){
           previous=data
-          state=loaded
+          state=migrate(loaded)
           if(dialog.open)dialog.close()
+          if(loaded.version!==state.version)save=true
           changed=true
         }
       }
@@ -161,7 +166,8 @@ document.addEventListener('change',async e=>{
     if(file.size>5e6)throw Error()
     const parsed=JSON.parse(await file.text())
     if(!verify(parsed))throw Error()
-    backup=parsed
+    backup=migrate(parsed)
+    if(!verify(backup))throw Error()
     open(modal('Sicherung einlesen','<p>Der aktuelle Stand wird durch die Sicherung mit '+parsed.children.length+' Kinderprofilen ersetzt. Laufende Timer werden bis jetzt abgerechnet.</p>','Stand ersetzen'),'restore')
   }catch{toast('Diese Datei ist keine gültige Levelbande-Sicherung.')}
 })
@@ -196,6 +202,21 @@ document.addEventListener('click',async e=>{
       record(s,c,now,c.running?'Timer gestartet':'Timer pausiert',clock(c.balance)+' übrig','timer')
       save();return
     case 'minutes':dialog.querySelector('[name=minutes]').value=k;return
+    case 'addMod':{
+      if(!dialog.open||!['level','newlevel'].includes(context.action))return
+      const select=dialog.querySelector('#modifier-select'),a=s.attributes.find(a=>a.id===select.value)
+      if(!a)return
+      dialog.querySelector('#modifier-rows').insertAdjacentHTML('beforeend',modifierRow(s,levelIndex(),a,0))
+      refreshModifiers()
+      dialog.querySelector('[name="mod:'+a.id+'"]').focus()
+      return
+    }
+    case 'removeMod':{
+      if(!dialog.open||!['level','newlevel'].includes(context.action))return
+      dialog.querySelector('[data-mod-row="'+k+'"]')?.remove()
+      refreshModifiers()
+      return
+    }
     case 'grant':{
       const t=s.tasks.find(t=>t.id===k)
       if(!t)return
@@ -209,7 +230,7 @@ document.addEventListener('click',async e=>{
       return
     }
     case 'redeem':{
-      const r=s.rewards.find(r=>r.id===arg)
+      const r=s.attributes.find(r=>r.id===arg)
       if(!r||!c)return
       const ev=redeem(s,c,r,now)
       if(ev){save();toast(c.name+' · '+r.name+' eingelöst',ev)}
@@ -226,7 +247,7 @@ document.addEventListener('click',async e=>{
     case 'import':$('#importfile').click();return
     case 'delete':{
       const {action,key}=context
-      const warning=action==='profile'?'Das Profil wird mit allen zugehörigen Einträgen gelöscht.':'Der Eintrag wird entfernt. Diese Änderung kann nicht rückgängig gemacht werden.'
+      const warning=action==='profile'?'Das Profil wird mit allen zugehörigen Einträgen gelöscht.':action==='attribute'?'Das Attribut und seine Modifikatoren werden aus allen Leveln entfernt. Der bisherige Verlauf bleibt erhalten.':'Der Eintrag wird entfernt. Diese Änderung kann nicht rückgängig gemacht werden.'
       open(modal('Wirklich löschen?','<p>'+warning+'</p>','Jetzt löschen'),'erase',key,action)
       return
     }
@@ -243,11 +264,48 @@ document.addEventListener('click',async e=>{
   render()
   window.scrollTo(0,0)
 })
+function levelIndex(){
+  return context.action==='newlevel'?state.levels.length:Number(context.key)
+}
+function readModifiers(form){
+  const data=new FormData(form)
+  return Object.fromEntries([...data].filter(([k])=>k.startsWith('mod:')).map(([k,v])=>[k.slice(4),Number(v)*Number(data.get('sign:'+k.slice(4)))]))
+
+}
+function refreshModifiers(updateOptions=true){
+  const mods=readModifiers(dialog.querySelector('form')),n=levelIndex(),before=valuesAt(state,n-1)
+  if(updateOptions){
+    const select=dialog.querySelector('#modifier-select')
+    select.innerHTML=modifierOptions(state,Object.keys(mods))
+    select.disabled=Object.keys(mods).length===state.attributes.length
+    dialog.querySelector('[data-do="addMod"]').disabled=select.disabled
+  }
+  for(const a of state.attributes){
+    const el=dialog.querySelector('[data-mod-result="'+a.id+'"]')
+    if(el)el.textContent=attrText(a,before[a.id]+(mods[a.id]||0))
+  }
+  dialog.querySelector('#modifier-preview').innerHTML=modifierPreview(state,n,mods)
+}
+dialog.addEventListener('input',e=>{
+  if(e.target.name?.startsWith('mod:')||e.target.name?.startsWith('sign:'))refreshModifiers(false)
+})
+dialog.addEventListener('change',e=>{
+  if(e.target.name?.startsWith('sign:'))refreshModifiers(false)
+  if(e.target.name!=='kind')return
+  const kind=e.target.value,type=attributeTypes[kind],value=dialog.querySelector('[name=base]')
+  value.min=type.min
+  value.max=type.max
+  dialog.querySelector('[data-unit-field]').hidden=kind!=='value'
+  dialog.querySelector('[data-kind-help]').textContent=kind==='daily'?'Jeden Tag verfügbar und im Elternbereich einlösbar.':'Ein eigener Zahlenwert, sichtbar für Eltern und Kinder.'
+})
 dialog.addEventListener('submit',async e=>{
   e.preventDefault()
   const now=sync()
   if(!dialog.open)return
-  const s=state,{action,key:k,arg}=context, data=new FormData(e.target)
+  const {action,key:k,arg}=context, data=new FormData(e.target)
+  const config=['newlevel','level','attribute'].includes(action)||(action==='erase'&&['attribute','level'].includes(arg))
+  const oldFactors=config?new Map(state.children.map(c=>[c.id,rank(state,c).factor])):null
+  const s=config?structuredClone(state):state
   const n=key=>Number(data.get(key)), name=data.get('name')?.trim()
   const c=s.children.find(c=>c.id===k)
   let message='Gespeichert'
@@ -258,7 +316,7 @@ dialog.addEventListener('submit',async e=>{
       const age=n('age'),sex=data.get('sex'),pet=n('pet'),petName=String(data.get('petName')||'').trim()
       if(c)Object.assign(c,{name,age,sex,pet,petName})
       else {
-        const child=profile(name,age,sex,pet,now,s.levels[0].cap)
+        const child=profile(name,age,sex,pet,now,rank(s,{xp:0}).cap)
         child.petName=petName
         s.children.push(child);ui.selected=child.id
       }
@@ -271,21 +329,17 @@ dialog.addEventListener('submit',async e=>{
       else s.tasks.push({...t,id:id()})
       break
     }
-    case 'factor':
-      for(const child of s.children)child.carry=Math.floor(child.carry*n('factor')/s.settings.factor)
-      s.settings.factor=n('factor');break
     case 'newlevel':case 'level':{
-      const l={xp:n('xp'),cap:n('cap')}
-      if(action==='newlevel'){
-        s.levels.push(l)
-        for(const r of s.rewards)r.limits.push(r.limits.at(-1))
-      }else s.levels[k]=l
+      const mods=Object.fromEntries(Object.entries(readModifiers(e.target)).filter(([,v])=>v!==0))
+      const l={xp:n('xp'),mods}
+      if(action==='newlevel')s.levels.push(l)
+      else s.levels[k]=l
       break
     }
-    case 'reward':{
-      const r={name,limits:s.levels.map((_,j)=>n('limit'+j))}
-      if(k)Object.assign(s.rewards.find(r=>r.id===k),r)
-      else s.rewards.push({...r,id:id()})
+    case 'attribute':{
+      const a=s.attributes.find(a=>a.id===k),kind=a?.kind||data.get('kind')
+      if(a)Object.assign(a,{base:n('base'),name:name??a.name,...(kind==='value'?{unit:String(data.get('unit')||'').trim()}: {})})
+      else s.attributes.push({id:id(),name,kind,base:n('base'),...(kind==='value'?{unit:String(data.get('unit')||'').trim()}: {})})
       break
     }
     case 'adjust':{
@@ -309,13 +363,13 @@ dialog.addEventListener('submit',async e=>{
         s.history=s.history.filter(e=>e.child!==k)
       }
       if(arg==='task')s.tasks=s.tasks.filter(t=>t.id!==k)
-      if(arg==='reward'){
-        s.rewards=s.rewards.filter(r=>r.id!==k)
+      if(arg==='attribute'&&s.attributes.some(a=>a.id===k&&['daily','value'].includes(a.kind))){
+        s.attributes=s.attributes.filter(a=>a.id!==k)
+        for(const l of s.levels)delete l.mods[k]
         for(const child of s.children)delete child.redeemed[k]
       }
       if(arg==='level'&&s.levels.length>1&&Number(k)===s.levels.length-1){
         s.levels.pop()
-        for(const r of s.rewards)r.limits.pop()
       }
       message='Gelöscht'
       break
@@ -327,6 +381,13 @@ dialog.addEventListener('submit',async e=>{
       ui.page='home'
       message='Sicherung geladen'
       break
+  }
+  if(config){
+    const issue=attributeIssues(s)
+    if(issue)return fail(issue)
+    if(!verify(s))return fail('Bitte prüfe die XP-Schwellen und Attributwerte.')
+    for(const child of s.children)rebaseCarry(s,child,oldFactors.get(child.id))
+    state=s
   }
   for(const child of state.children){
     const expiry=settle(state,child,Date.now())

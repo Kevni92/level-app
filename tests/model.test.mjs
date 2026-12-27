@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fresh,settle,rank,changeTime,grant,redeem,undo,verify,left,MIN} from '../model.mjs'
+import {fresh,settle,rank,changeTime,grant,redeem,undo,verify,left,MIN,TIME,RECHARGE,migrate,valuesAt,attributeIssues,dailyRewards} from '../model.mjs'
 import {content,clock,formView} from '../views.mjs'
 
 const start=new Date(2026,1,1,10).getTime()
@@ -81,7 +81,7 @@ test('no over-credit, no deduction for uncredited bonus, no negative time',()=>{
  assert.equal(c.xp,0)
 })
 test('reward limits per child reset at local midnight without resetting XP',()=>{
- const [s,c,d]=setup(), r=s.rewards[0]
+ const [s,c,d]=setup(), r=dailyRewards(s)[0]
  grant(s,c,s.tasks[0],start)
  const e=redeem(s,c,r,start)
  assert.equal(left(s,c,r),0)
@@ -138,4 +138,85 @@ test('old saves keep their XP and remain valid without theme or pet name',()=>{
  assert.doesNotMatch(content(s,ui),/<script>/)
  s.settings.theme='invalid'
  assert.equal(verify(s),false)
+})
+
+
+test('cumulative modifiers inherit across levels and use the shared baseline',()=>{
+ const [s,c]=setup(), candy=dailyRewards(s)[0], extra={id:crypto.randomUUID(),kind:'value',name:'Mut',unit:'Punkte',base:2}
+ s.attributes.push(extra)
+ assert.deepEqual(Object.keys(s.levels[0].mods),[])
+ s.levels[1].mods[extra.id]=3
+ s.levels[2].mods[RECHARGE]=-1
+ s.levels[2].mods[candy.id]=2
+ c.xp=250
+ assert.equal(rank(s,c).values[extra.id],5)
+ assert.equal(rank(s,c).factor,3)
+ assert.equal(left(s,c,candy),3)
+ assert.equal(rank(s,c).cap,90)
+ s.attributes.find(a=>a.id===TIME).base=45
+ assert.equal(rank(s,c).cap,75)
+ assert.equal(valuesAt(s,-1)[TIME],45)
+ c.xp=450
+ assert.equal(rank(s,c).values[extra.id],5)
+ assert.equal(rank(s,c).cap,90)
+ assert.ok(verify(s))
+})
+
+test('old saves migrate exact limits, XP, reward IDs, timer and history',()=>{
+ const [s,c]=setup(),r=dailyRewards(s)[0]
+ grant(s,c,s.tasks[0],start)
+ redeem(s,c,r,start)
+ c.running=true
+ const legacy={...s,version:1,settings:{...s.settings,factor:7},
+   levels:s.levels.map((l,i)=>({xp:l.xp,cap:i===2?50:60+i*15})),
+   rewards:[{id:r.id,name:r.name,limits:[1,0,3,2,2,4,0,1,1,9]}]}
+ delete legacy.attributes
+ assert.ok(verify(legacy))
+ const restored=migrate(JSON.parse(JSON.stringify(legacy)))
+ assert.ok(verify(restored))
+ assert.deepEqual(restored.children,legacy.children)
+ assert.deepEqual(restored.history,legacy.history)
+ assert.equal(dailyRewards(restored)[0].id,r.id)
+ legacy.levels.forEach((l,i)=>{
+   const rankValues=rank(restored,{xp:l.xp})
+   assert.equal(rankValues.cap,l.cap)
+   assert.equal(rankValues.factor,7)
+   assert.equal(rankValues.values[r.id],legacy.rewards[0].limits[i])
+ })
+ assert.equal(left(restored,restored.children[0],dailyRewards(restored)[0]),0)
+})
+
+test('invalid cumulative values and dangling attribute references are rejected',()=>{
+ const [s]=setup()
+ s.levels[1].mods[RECHARGE]=-4
+ assert.match(attributeIssues(s),/Level 2/)
+ assert.equal(verify(s),false)
+ s.levels[1].mods[RECHARGE]=-1
+ assert.equal(verify(s),true)
+ s.levels[1].mods[crypto.randomUUID()]=1
+ assert.equal(verify(s),false)
+})
+
+test('level changes recharge fraction proportionally, and shrinking cap does not record negative task bonus',()=>{
+ const [s,c]=setup()
+ s.levels[1].mods[RECHARGE]=-2
+ s.levels[1].mods[TIME]=-30
+ // Compensate subsequent levels so all values remain in valid range.
+ c.xp=80
+ c.balance=40*MIN
+ settle(s,c,start+2*MIN)
+ const e=grant(s,c,s.tasks[0],start+2*MIN)
+ assert.equal(c.carry,0) // new lower time cap is already full
+ assert.equal(c.balance,30*MIN)
+ assert.equal(e.extra,0)
+ assert.ok(verify(s))
+ undo(s,c,e,start+2*MIN)
+ assert.equal(rank(s,c).factor,4)
+ c.balance=20*MIN
+ settle(s,c,start+4*MIN)
+ assert.equal(c.carry,2*MIN)
+ grant(s,c,{...s.tasks[0],minutes:0},start+4*MIN)
+ assert.equal(c.carry,MIN)
+ settle(s,c,start+5*MIN)
+ assert.equal(c.balance,21*MIN)
 })
