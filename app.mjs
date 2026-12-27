@@ -1,5 +1,5 @@
 import {MIN,id,day,profile,fresh,rank,record,settle,changeTime,signedTime,grant,redeem,undo,verify,migrate,valuesAt,attrText,attributeTypes,attributeIssues,rebaseCarry,calendarDay,adjustCoins,purchase,signedCoins,isSystem} from './model.mjs'
-import {content,header,modal,formView,esc,pet,hint,clock,star,modifierRow,modifierOptions,modifierPreview} from './views.mjs'
+import {content,header,modal,formView,esc,pet,hint,clock,star,modifierRow,modifierOptions,modifierPreview,hearts,staminaStatus} from './views.mjs'
 import {keepAwake,permission,unlockSound,alertUser} from './alerts.mjs'
 import {icon} from './icons.mjs'
 
@@ -125,9 +125,14 @@ function tick(){
     const cap=rank(state,c).cap*MIN
     if(hintNode)hintNode.textContent=hint(state,c)
     const meter=el.querySelector('[data-energy]')
-    if(meter)meter.style.width=(c.balance/cap*100)+'%'
+    if(meter){
+      meter.style.setProperty('--energy',(c.balance/cap*100)+'%')
+      meter.setAttribute('aria-valuenow',String(Math.ceil(c.balance/1000)))
+    }
+    const stamina=el.querySelector('[data-stamina]')
+    if(stamina){stamina.dataset.empty=String(c.balance===0);stamina.dataset.low=String(c.balance/cap<.15)}
     const status=el.querySelector('[data-status]')
-    if(status)status.textContent=c.running?'Spielt':c.balance>=cap?'Voll':'Lädt'
+    if(status)status.textContent=staminaStatus(c,cap)
   }
 }
 function wake(){keepAwake(state.settings.awake&&state.children.some(c=>c.running))}
@@ -135,7 +140,7 @@ function render(){
   if(!state.children.some(c=>c.id===ui.selected))ui.selected=state.children[0].id
   const theme=state.settings.theme==='dark'?'dark':'light'
   document.documentElement.dataset.theme=theme
-  document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#171a2a':'#f6f7fc'
+  document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#162522':'#f4f1e7'
   $('#top').innerHTML=header(state,ui)
   $('#main').innerHTML=content(state,ui)
   document.body.classList.toggle('kids',ui.kids)
@@ -151,7 +156,7 @@ function drawLevel(c,event){
   const benefits=changes.length?`<div class="effective-preview"><h3>Neue Werte</h3><dl class="effective-values">${changes.map(a=>`<div><dt>${esc(a.name)}</dt><dd>${esc(attrText(a,old.values[a.id]))} → ${esc(attrText(a,r.values[a.id]))}</dd></div>`).join('')}</dl></div>`:''
   open(modal('Level '+r.number+' erreicht!',
     `<div class="celebrate p${c.pet}">${pet(c.pet,r.stage)}</div>
-     <h3>Stark, ${esc(c.name)}!</h3><p>${esc(event.detail)}</p>${benefits}`,'Weiter'),'celebration',event.id)
+     <div class="level-up-hearts">${hearts(r,false)}<strong>+ ${r.number-old.number} Herzcontainer</strong></div><h3>Stark, ${esc(c.name)}!</h3><p>${esc(event.detail)}</p>${benefits}`,'Weiter'),'celebration',event.id)
 }
 function exportData(){
   const a=document.createElement('a')

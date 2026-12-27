@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fresh,settle,rank,changeTime,grant,redeem,undo,verify,left,MIN,TIME,RECHARGE,migrate,valuesAt,attributeIssues,dailyRewards,CURRENCY,calendarDay,purchase,adjustCoins,changeCoins,MAX_WALLET} from '../model.mjs'
-import {content,clock,formView} from '../views.mjs'
+import {content,clock,formView,hearts,staminaStatus} from '../views.mjs'
 
 const start=new Date(2026,1,1,10).getTime()
 const setup=()=>{const s=fresh(start);return [s,...s.children]}
@@ -303,4 +303,24 @@ test('wallet and price validation reject invalid data and clamp exact credited c
  c.wallet=0
  assert.equal(changeCoins(c,-20),0)
  assert.ok(verify(s))
+})
+
+
+test('hearts represent earned levels and stamina represents the real timer balance',()=>{
+ const [s,c]=setup()
+ c.xp=250
+ const r=rank(s,c)
+ const html=hearts(r)
+ assert.match(html,/3 Herzcontainer/)
+ assert.equal((html.match(/class="heart" aria-hidden/g)||[]).length,3)
+ assert.match(html,/heart-next/)
+ c.balance=0
+ const ui={selected:c.id,page:'home',limit:50,filter:'all'}
+ assert.equal(staminaStatus(c,r.cap*MIN),'Leer')
+ assert.match(content(s,ui),/data-empty="true"/)
+ assert.match(content(s,ui),/aria-valuenow="0"/)
+ c.balance=5*MIN
+ c.running=true
+ assert.equal(staminaStatus(c,r.cap*MIN),'Spielt')
+ assert.match(content(s,{...ui,kids:true}),/data-low="true"/)
 })

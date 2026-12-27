@@ -33,10 +33,19 @@ export function header(s,ui) {
       ${themeToggle}${ui.kids?btn('parent',i('Users')+'<span>Eltern</span>','soft','Elternbereich'):btn('notifications',i(s.settings.notify?'BellRing':'Bell',21),'bell','Benachrichtigungen')+btn('kids',i('Gamepad2',21)+'<span>Kinderansicht</span>','soft mode','Kinderansicht')}
     </div></div>`
 }
+const fullHeart='<span class="heart" aria-hidden="true">♥</span>'
+export function hearts(r,next=true){
+  const shown=Math.min(r.number,10)
+  const more=r.number-shown
+  return `<div class="heart-rack" role="img" aria-label="${r.number} Herzcontainer${next&&r.next?', '+Math.floor(r.fraction*100)+' Prozent bis zum nächsten':''}">
+    ${fullHeart.repeat(shown)}${more?`<span class="heart-more" aria-hidden="true">+${more}</span>`:''}
+    ${next&&r.next?`<span class="heart heart-next" aria-hidden="true"><span>♥</span><span class="heart-fill" style="--heart-fill:${r.fraction*100}%">♥</span></span>`:''}</div>`
+}
 function scene(s,c,childView=false) {
   const r=rank(s,c)
   return `<div class="scene p${c.pet}">
-    <div class="identity"><div class="name"><h2 class="${c.name.length>9?'long':''}">${esc(c.name)}</h2><span class="level">${star} Level ${r.number}</span></div>
+    <div class="identity"><div class="name"><h2 class="${c.name.length>9?'long':''}">${esc(c.name)}</h2><span class="level">Level ${r.number}</span></div>
+      ${hearts(r)}
       <div class="xp"><div class="track"><div style="width:${r.fraction*100}%"></div></div>
       <strong>${c.xp} ${r.next?'/ '+r.next+' XP':'XP · Max.'}</strong></div>
       ${childView?'':`<div class="pet-caption">${esc(petName(c))}</div>`}
@@ -58,19 +67,24 @@ function rewards(s,c,kids){
 }
 export function hint(s,c) {
   if(c.running)return 'Läuft bis '+new Date(c.anchor+c.balance).toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' Uhr'
-  if(c.balance>=rank(s,c).cap*MIN)return 'Zeitkonto voll'
+  if(c.balance>=rank(s,c).cap*MIN)return 'Ausdauer voll'
   return '+1 Min. in '+clock(rank(s,c).factor*MIN-c.carry)
 }
-function handheld(s,c){
-  const cap=rank(s,c).cap*MIN
-  return `<div class="handheld ${c.running?'playing':''}">
-    <div class="handheld-grip left-grip" aria-hidden="true"><div class="dpad"></div><div class="speaker"></div></div>
-    <div class="handheld-screen">
-      <div class="display-top"><span>${i('Gamepad2',16)} Spielzeit</span><span class="display-status">${i(c.running?'Play':'Zap',13)}<span data-status>${c.running?'Spielt':c.balance>=cap?'Voll':'Lädt'}</span></span></div>
-      <strong data-clock>${clock(c.balance)}</strong>
-      <div class="energy" role="img" aria-label="Spielzeit-Guthaben"><div data-energy style="width:${c.balance/cap*100}%"></div></div>
+export function staminaStatus(c,cap){
+  return c.running?'Spielt':!c.balance?'Leer':c.balance>=cap?'Voll':'Regeneriert'
+}
+function stamina(s,c){
+  const r=rank(s,c),cap=r.cap*MIN,pct=c.balance/cap*100
+  return `<div class="stamina-board ${c.running?'playing':''}" data-stamina data-empty="${!c.balance}" data-low="${pct<15}">
+    <div class="stamina-dial" data-energy style="--energy:${pct}%" role="progressbar" aria-label="Ausdauer" aria-valuemin="0" aria-valuemax="${r.cap*60}" aria-valuenow="${Math.ceil(c.balance/1000)}">
+      <div class="stamina-center"><span>Ausdauer</span><strong data-clock>${clock(c.balance)}</strong></div>
     </div>
-    <div class="handheld-grip right-grip" aria-hidden="true"><div class="action-buttons"><b></b><b></b><b></b></div><div class="speaker"></div></div>
+    <div class="stamina-readout">
+      <div class="stamina-kicker">${i('Gamepad2',19)}<span>Spielzeit</span></div>
+      <strong class="stamina-status" data-status>${staminaStatus(c,cap)}</strong>
+      <span class="stamina-cap">max. ${r.cap} Min.</span>
+      <small class="regen-rate">${i('RefreshCw',15)} 1 Min. / ${r.factor} Min.</small>
+    </div>
   </div>`
 }
 function wallet(s,c,kids=false){
@@ -87,12 +101,12 @@ function card(s,c){
   ${scene(s,c)}
   <div class="white">
     <div class="parent-timer">
-      ${handheld(s,c)}
+      ${stamina(s,c)}
       <div class="timer-actions">
         <div class="timer-adjust">
           ${btn('adjust:'+c.id+':minus',i('Minus',19),'circle','Spielzeit abziehen für '+c.name)}
           ${btn('adjust:'+c.id+':plus',i('Plus',19),'circle','Spielzeit hinzufügen für '+c.name)}
-          <small>max. ${r.cap} Min.</small>
+
         </div>
         <button class="primary start" data-do="toggle:${c.id}" ${!c.balance?'disabled':''}>${i(c.running?'Pause':'Play',18)}${c.running?'Pause':'Timer starten'}</button>
       </div>
@@ -126,7 +140,7 @@ function kidView(s,ui){
     <div class="kid-playground ${c.running?'running':''}" data-child="${c.id}">
       <div class="kid-scene">${scene(s,c,true)}</div>
       <div class="kid-game">
-        ${handheld(s,c)}
+        ${stamina(s,c)}
         <div class="kid-timer-status">${i(c.running?'Clock3':'RefreshCw',15)} <span data-hint>${hint(s,c)}</span></div>
       </div>
       ${wallet(s,c,true)}
@@ -184,7 +198,7 @@ function settings(s){
     ${s.levels.map((l,n)=>{
       const values=valuesAt(s,n)
       const changes=s.attributes.filter(a=>l.mods[a.id]).map(a=>'<span class="mod-chip">'+esc(a.name)+' <b>'+esc(modText(a,l.mods[a.id]))+'</b></span>').join('')
-      return `<div class="level-line"><div class="level-line-title">${star}<div><b>Level ${n+1}</b><small>Ab ${l.xp} XP</small></div>${edit('level:'+n,'Level '+(n+1)+' bearbeiten')}</div>
+      return `<div class="level-line"><div class="level-line-title"><span class="heart level-heart" aria-hidden="true">♥</span><div><b>Level ${n+1}</b><small>Ab ${l.xp} XP</small></div>${edit('level:'+n,'Level '+(n+1)+' bearbeiten')}</div>
       <div class="mod-chips">${changes||'<small>Keine Änderungen</small>'}</div>
       <details class="effective-details"><summary>Effektive Werte</summary>${valueTable(s,values)}</details></div>`
     }).join('')}
@@ -273,7 +287,7 @@ export function formView(s,action,key,arg){
         s.attributes.filter(a=>Object.hasOwn(mods,a.id)).map(a=>modifierRow(s,n,a,mods[a.id])).join('')+
         '</div><div class="modifier-add"><label class="sr" for="modifier-select">Attribut zuweisen</label><select id="modifier-select">'+modifierOptions(s,Object.keys(mods))+'</select>'+btn('addMod',i('Plus',18),'soft','Modifikator hinzufügen')+'</div></section>'+
         '<section class="effective-preview"><h3>Wirksam auf diesem Level</h3><div id="modifier-preview">'+modifierPreview(s,n,mods)+'</div></section>'+
-        '<p>Sinkt das Spielzeit-Limit, wird überschüssiges Guthaben gekürzt.</p>','Speichern',n>0&&n===s.levels.length-1)
+        '<p>Sinkt die maximale Ausdauer, wird überschüssige Spielzeit gekürzt.</p>','Speichern',n>0&&n===s.levels.length-1)
     }
     case 'attribute':{
       const a=s.attributes.find(a=>a.id===key),system=a&&isSystem(a)
@@ -281,7 +295,7 @@ export function formView(s,action,key,arg){
       const kindLabels={daily:'Tageskontingent (einlösbar)',value:'Freier Zahlenwert'}
       return modal(a?'Basiswert bearbeiten':'Neues Attribut',
         (system?'<h3>'+esc(a.name)+'</h3>':nameInput(a?.name,32))+
-        (a?'<p>'+esc(type.label)+(kind==='time'?' · Maximales Zeitguthaben des Timers.':kind==='recharge'?' · Minuten Pause je 1 Minute Spielzeit. Kleinere Werte laden schneller.':kind==='currency'?' · Tägliche Gutschrift auf das Münzkonto. Nicht ausgegebene Münzen bleiben erhalten.':kind==='daily'?' · Wird täglich um Mitternacht aufgefüllt.':' · Wird in der Übersicht angezeigt.')+'</p>':
+        (a?'<p>'+esc(type.label)+(kind==='time'?' · Maximale Ausdauer (Spielzeit in Minuten).':kind==='recharge'?' · Minuten Pause je 1 Minute Spielzeit. Kleinere Werte laden schneller.':kind==='currency'?' · Tägliche Gutschrift auf das Münzkonto. Nicht ausgegebene Münzen bleiben erhalten.':kind==='daily'?' · Wird täglich um Mitternacht aufgefüllt.':' · Wird in der Übersicht angezeigt.')+'</p>':
         '<label>Attributtyp<select name="kind">'+Object.entries(kindLabels).map(([v,label])=>`<option value="${v}">${label}</option>`).join('')+'</select></label><p data-kind-help>Jeden Tag verfügbar und im Elternbereich einlösbar.</p>')+
         num('Basiswert'+(attrUnit(a||{kind})?' ('+esc(attrUnit(a||{kind}))+')':''),'base',a?.base??1,type.min,type.max)+
         (!a||kind==='value'?'<label data-unit-field '+(kind==='value'?'':'hidden')+'>Einheit (optional)<input name="unit" maxlength="16" value="'+esc(a?.unit||'')+'" placeholder="z. B. Sterne"></label>':'')+

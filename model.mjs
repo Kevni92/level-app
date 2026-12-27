@@ -4,8 +4,8 @@ export const RECHARGE = '00000000-0000-4000-8000-000000000002'
 export const CURRENCY = '00000000-0000-4000-8000-000000000003'
 export const MAX_WALLET = 999999999
 export const attributeTypes = {
-  time:{label:'Spielzeit-Limit',unit:'Min.',min:1,max:1440},
-  recharge:{label:'Aufladeintervall',unit:'Min.',min:1,max:120},
+  time:{label:'Ausdauer-Limit',unit:'Min.',min:1,max:1440},
+  recharge:{label:'Regenerationszeit',unit:'Min.',min:1,max:120},
   currency:{label:'Virtuelles Taschengeld pro Tag',unit:'Münzen',min:0,max:999},
   daily:{label:'Tageskontingent',unit:'',min:0,max:99},
   value:{label:'Freier Zahlenwert',unit:'',min:0,max:999999}
@@ -203,7 +203,7 @@ export function grant(s,c,t,now) {
   const coins=changeCoins(c,t.coins??0)
   let detail=['+'+t.xp+' XP']
   if(coins)detail.push(signedCoins(coins))
-  if(t.minutes)detail.push(extra ? signedTime(extra) : 'Zeitkonto voll')
+  if(t.minutes)detail.push(extra ? signedTime(extra) : 'Ausdauer voll')
   if(old.index!==current.index)detail.push('Level '+current.number+' erreicht!')
   return record(s,c,now,t.name,detail.join(' · '),'task',{xp:t.xp,extra,coins,icon:t.icon,up:old.index!==current.index})
 }
