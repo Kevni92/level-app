@@ -28,13 +28,23 @@ Schrift Nunito (SIL OFL) und Lucide-Symbole, Lizenztexte im Verzeichnis assets. 
 
 ## Darstellung
 
-Der Sonne-/Mond-Schalter wechselt zwischen heller und dunkler Oberfläche, auch im Kindermodus. Die Auswahl wird lokal gespeichert. Im Kinderprofil können die Begleiter einen eigenen Namen bekommen. Der Timer erscheint auf einer illustrierten Fantasy-Handheld-Konsole mit Live-Anzeige und einer Balkenanzeige für das Zeitguthaben. Die Kinderansicht nutzt große Aufgabenbilder und kurze Beschriftungen. Buchungen und Timer-Steuerung bleiben im Elternbereich.
+Der Sonne-/Mond-Schalter wechselt zwischen heller und dunkler Oberfläche, auch im Kindermodus. Die Auswahl wird lokal gespeichert. Im Kinderprofil können die Begleiter einen eigenen Namen bekommen. Der Timer erscheint als kreisförmige Ausdaueranzeige in einer eigenen Fantasy-Abenteuerkulisse. Die Ausdauer sinkt beim Spielen und regeneriert sich in Pausen. Ein Herzcontainer steht für jedes erreichte Level; der nächste zeigt den XP-Fortschritt. Die Kinderansicht nutzt große Aufgabenbilder und kurze Beschriftungen. Buchungen und Timer-Steuerung bleiben im Elternbereich.
 
 
 ## Attribute und Level
 
-Unter **Einstellungen → Level 0 · Basiswerte** werden Attribute einmal definiert: Name, Typ, Ausgangswert und bei freien Zahlenwerten optional eine Einheit. Die Systemattribute Spielzeit-Limit und Aufladeintervall sind fest mit der Timer-Logik verbunden. Kleinere Aufladeintervalle laden schneller. Tageskontingente sind einlösbar und werden täglich zurückgesetzt; freie Zahlenwerte werden als Statuswerte angezeigt.
+Unter **Einstellungen → Level 0 · Basiswerte** werden Attribute einmal definiert: Name, Typ, Ausgangswert und bei freien Zahlenwerten optional eine Einheit. Die Systemattribute **Max. Ausdauer** und **Regenerationszeit** sind fest mit der Timer-Logik verbunden. Kleinere Regenerationszeiten laden schneller. **Taschengeld** bestimmt die tägliche virtuelle Münzgutschrift. Tageskontingente sind einlösbar und werden täglich zurückgesetzt; freie Zahlenwerte werden als Statuswerte angezeigt.
 
 Level 0 ist ausschließlich die Konfigurationsbasis; alle Kinder starten wie bisher auf Level 1 mit 0 XP. Ein Level speichert nur seine XP-Schwelle und eine Zuordnung von Attribut-IDs zu vorzeichenbehafteten ganzzahligen Änderungen. Ohne Eintrag wird der bisherige Wert übernommen. Effektiver Wert = Basiswert + Summe aller Änderungen bis zum erreichten Level. Beispiel: 60 Min. Basis, Level 2 +15 Min., Level 3 +15 Min. ergeben 60, 75 und 90 Min. Die Änderung eines Basiswerts wirkt auf alle folgenden Level. Ungültige effektive Werte (auch in späteren Leveln) werden beim Speichern abgelehnt. Sinkt das Zeitlimit, wird überschüssiges Guthaben gekürzt.
 
-Vorhandene V1-Daten und JSON-Sicherungen werden automatisch zu V2 migriert. Absolute Limits werden in kumulative Differenzen umgerechnet; die erreichten Werte, XP, Profile, Einlösungen und Timer bleiben erhalten. Die ursprünglichen V1-Browserdaten werden nicht überschrieben; ab der Migration wird der neue Schlüssel verwendet.
+Vorhandene V1- und V2-Daten sowie JSON-Sicherungen werden automatisch zu V3 migriert. Absolute Limits werden bei V1 in kumulative Differenzen umgerechnet. Erreichte Werte, XP, Profile, Einlösungen und Timer bleiben erhalten. Die ursprünglichen Browserdaten werden nicht überschrieben; ab der Migration wird der neue Schlüssel verwendet.
+
+## Virtuelles Taschengeld und Laden
+
+- Das Systemattribut Taschengeld bestimmt die tägliche Gutschrift auf das individuelle Münzkonto. Standard: 3 Münzen bei Level 1, +1 je weiterem Level. Bei der Migration wird mit der heutigen Gutschrift gestartet, nicht rückwirkend für vergangene Tage.
+- Aufgaben haben zusätzlich ein konfigurierbares Münzbonusfeld. Bestehende Aufgaben erhalten einen kleinen Standardbonus anhand ihrer XP. Münzen verfallen nicht um Mitternacht; beim erneuten Öffnen werden fehlende Kalendertage mit der aktuell wirksamen Rate gutgeschrieben.
+- Unter **Einstellungen → Belohnungsladen** können Eltern Artikel, Symbole und Preise festlegen, z. B. eine Süßigkeit für 5 oder ein kleines Spielzeug für 30 Münzen. Es handelt sich ausschließlich um virtuelles Geld.
+- In der Elternübersicht: Münzen manuell hinzufügen/abziehen oder den Laden öffnen und einen Kauf bestätigen. Kinder sehen Guthaben und Artikel, dürfen aber nicht selbst buchen. Preise und tatsächliche Buchungen erscheinen im Verlauf. Die letzte reversible Buchung pro Kind lässt sich rückgängig machen.
+- Vorhandene tägliche Belohnungskontingente bleiben unabhängig vom Laden erhalten.
+
+Für zukünftige Entwickler und KI-Agenten: siehe [AGENTS.md](AGENTS.md) und [tests/AGENTS.md](tests/AGENTS.md).

@@ -1,4 +1,4 @@
-import {MIN,id,day,profile,fresh,rank,record,settle,changeTime,signedTime,grant,redeem,undo,verify,migrate,valuesAt,attrText,attributeTypes,attributeIssues,rebaseCarry,calendarDay,adjustCoins,purchase,signedCoins,isSystem} from './model.mjs'
+import {MIN,id,day,profile,fresh,rank,record,settle,changeTime,signedTime,grant,redeem,undo,verify,migrate,valuesAt,attrText,attributeTypes,attributeIssues,rebaseCarry,calendarDay,adjustCoins,purchase,signedCoins} from './model.mjs'
 import {content,header,modal,formView,esc,pet,hint,clock,star,modifierRow,modifierOptions,modifierPreview,hearts,staminaStatus} from './views.mjs'
 import {keepAwake,permission,unlockSound,alertUser} from './alerts.mjs'
 import {icon} from './icons.mjs'

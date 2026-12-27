@@ -1,5 +1,5 @@
 import {icon as i} from './icons.mjs'
-import {rank,left,MIN,day,reversible,valuesAt,attrText,modText,attributeTypes,attrUnit,dailyRewards,customValues,isSystem,MAX_WALLET} from './model.mjs'
+import {rank,left,MIN,day,reversible,valuesAt,attrText,modText,attributeTypes,attrUnit,dailyRewards,customValues,isSystem} from './model.mjs'
 import {permission} from './alerts.mjs'
 
 const nav=[['home','LayoutGrid','Übersicht'],['tasks','ListChecks','Aufgaben'],['history','History','Verlauf'],['settings','Settings','Einstellungen']]
