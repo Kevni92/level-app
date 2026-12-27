@@ -116,3 +116,26 @@ test('views render escaped names, child view hides controls',()=>{
  assert.match(html,/&lt;script&gt;/)
  assert.match(formView(s,'level',0),/60/)
 })
+
+test('old saves keep their XP and remain valid without theme or pet name',()=>{
+ const [s,c]=setup()
+ grant(s,c,s.tasks[0],start)
+ delete s.settings.theme
+ for(const child of s.children)delete child.petName
+ assert.equal(verify(s),true)
+ assert.equal(c.xp,20)
+ assert.equal(c.balance,35*MIN)
+ s.settings.theme='dark'
+ c.petName='Funkel & Flamme'
+ assert.equal(verify(s),true)
+ const ui={selected:c.id,page:'home',limit:50,filter:'all',kids:true}
+ const html=content(s,ui)
+ assert.match(html,/Funkel &amp; Flamme/)
+ assert.match(html,/data-clock/)
+ assert.match(html,/data-energy/)
+ assert.match(html,/kid-taskgrid/)
+ c.petName='<script>'
+ assert.doesNotMatch(content(s,ui),/<script>/)
+ s.settings.theme='invalid'
+ assert.equal(verify(s),false)
+})

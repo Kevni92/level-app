@@ -5,6 +5,7 @@ import {permission} from './alerts.mjs'
 const nav=[['home','LayoutGrid','Übersicht'],['tasks','ListChecks','Aufgaben'],['history','History','Verlauf'],['settings','Settings','Einstellungen']]
 const lang='de-DE'
 export const esc=v=>String(v).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
+const petName=c=>c.petName?.trim()||(c.pet?'Fuchs':'Drache')
 const dateText=t=>new Date(t).toLocaleDateString(lang,{weekday:'long',day:'numeric',month:'long',year:'numeric'})
 export const clock=ms=>{
   const sec=Math.ceil(ms/1000)
@@ -22,10 +23,12 @@ function selection(s,ui,all=false) {
   return `<div class="tabs">${all?tab('all','Alle',ui.filter==='all'):''}${s.children.map(c=>tab(c.id,avatar(s,c)+'<span>'+esc(c.name)+'</span>'+(c.running&&!all?'<small data-count="'+c.id+'">'+clock(c.balance)+'</small>':''),(all?ui.filter:ui.selected)===c.id)).join('')}</div>`
 }
 export function header(s,ui) {
+  const dark=s.settings.theme==='dark'
+  const themeToggle=btn('theme',i(dark?'Sun':'Moon',20),'bell theme-toggle',dark?'Hellmodus aktivieren':'Dark Mode aktivieren')
   return `<div class="shell toolbar"><div class="brand">${star}Level<span>bande</span></div>
     ${ui.kids?'':`<nav>${nav.map(([key,icon,label])=>btn('page:'+key,i(icon,19)+label,ui.page===key?'current':'')).join('')}</nav>`}
     <div class="right">
-      ${ui.kids?btn('parent',i('Users')+'Elternbereich','soft'):btn('notifications',i(s.settings.notify?'BellRing':'Bell',21),'bell','Benachrichtigungen')+btn('kids',i('Gamepad2',21)+'Kinderansicht','soft mode')}
+      ${themeToggle}${ui.kids?btn('parent',i('Users')+'<span>Eltern</span>','soft','Elternbereich'):btn('notifications',i(s.settings.notify?'BellRing':'Bell',21),'bell','Benachrichtigungen')+btn('kids',i('Gamepad2',21)+'<span>Kinderansicht</span>','soft mode','Kinderansicht')}
     </div></div>`
 }
 function scene(s,c,childView=false) {
@@ -34,8 +37,9 @@ function scene(s,c,childView=false) {
     <div class="identity"><div class="name"><h2 class="${c.name.length>9?'long':''}">${esc(c.name)}</h2><span class="level">${star} Level ${r.number}</span></div>
       <div class="xp"><div class="track"><div style="width:${r.fraction*100}%"></div></div>
       <strong>${c.xp} ${r.next?'/ '+r.next+' XP':'XP · Max.'}</strong></div>
+      ${childView?'':`<div class="pet-caption">${esc(petName(c))}</div>`}
     </div>
-    <button class="hero" data-do="evolution:${c.id}" aria-label="Entwicklung von ${esc(c.name)}s Begleiter">${pet(c.pet,r.stage)}</button>
+    <button class="hero" data-do="evolution:${c.id}" aria-label="Entwicklung von ${esc(petName(c))}">${pet(c.pet,r.stage)}${childView?`<span class="pet-nametag"><span>${esc(petName(c))}</span> ${i('ChevronRight',15)}</span>`:''}</button>
     ${childView?'':btn('profile:'+c.id,i('Ellipsis',21),'more','Profil von '+c.name+' bearbeiten')}
     </div>`
 }
@@ -53,23 +57,36 @@ export function hint(s,c) {
   if(c.balance>=rank(s,c).cap*MIN)return 'Zeitkonto voll'
   return '+1 Min. in '+clock(s.settings.factor*MIN-c.carry)
 }
-function card(s,c,kids=false){
-  const r=rank(s,c)
-  return `<article class="card ${c.running?'running':''} ${kids?'kid-card':''}" data-child="${c.id}">
-  ${scene(s,c,kids)}
-  <div class="white">
-    <div class="timebar">
-      <div class="budget">
-        <div class="time-label">${i('Gamepad2',21)} Spielzeit <span>· max. ${r.cap} Min.</span></div>
-        <div class="digits"><strong data-clock>${clock(c.balance)}</strong>
-        ${kids?'':btn('adjust:'+c.id+':minus',i('Minus',17),'circle','Spielzeit abziehen für '+c.name)+btn('adjust:'+c.id+':plus',i('Plus',17),'circle','Spielzeit hinzufügen für '+c.name)}</div>
-      </div>
-      <div class="controls">
-        ${kids?`<strong>${c.running?'Timer läuft':'Spielzeit übrig'}</strong>`:`<button class="primary start" data-do="toggle:${c.id}" ${!c.balance?'disabled':''}>${i(c.running?'Pause':'Play',18)}${c.running?'Pause':'Timer starten'}</button>`}
-        <small>${i(c.running?'Clock3':'RefreshCw',13)} <span data-hint>${hint(s,c)}</span></small>
-      </div>
+function handheld(s,c){
+  const cap=rank(s,c).cap*MIN
+  return `<div class="handheld ${c.running?'playing':''}">
+    <div class="handheld-grip left-grip" aria-hidden="true"><div class="dpad"></div><div class="speaker"></div></div>
+    <div class="handheld-screen">
+      <div class="display-top"><span>${i('Gamepad2',16)} Spielzeit</span><span class="display-status">${i(c.running?'Play':'Zap',13)}<span data-status>${c.running?'Spielt':c.balance>=cap?'Voll':'Lädt'}</span></span></div>
+      <strong data-clock>${clock(c.balance)}</strong>
+      <div class="energy" role="img" aria-label="Spielzeit-Guthaben"><div data-energy style="width:${c.balance/cap*100}%"></div></div>
     </div>
-    ${rewards(s,c,kids)}
+    <div class="handheld-grip right-grip" aria-hidden="true"><div class="action-buttons"><b></b><b></b><b></b></div><div class="speaker"></div></div>
+  </div>`
+}
+function card(s,c){
+  const r=rank(s,c)
+  return `<article class="card ${c.running?'running':''}" data-child="${c.id}">
+  ${scene(s,c)}
+  <div class="white">
+    <div class="parent-timer">
+      ${handheld(s,c)}
+      <div class="timer-actions">
+        <div class="timer-adjust">
+          ${btn('adjust:'+c.id+':minus',i('Minus',19),'circle','Spielzeit abziehen für '+c.name)}
+          ${btn('adjust:'+c.id+':plus',i('Plus',19),'circle','Spielzeit hinzufügen für '+c.name)}
+          <small>max. ${r.cap} Min.</small>
+        </div>
+        <button class="primary start" data-do="toggle:${c.id}" ${!c.balance?'disabled':''}>${i(c.running?'Pause':'Play',18)}${c.running?'Pause':'Timer starten'}</button>
+      </div>
+      <small class="timer-hint">${i(c.running?'Clock3':'RefreshCw',14)} <span data-hint>${hint(s,c)}</span></small>
+    </div>
+    ${rewards(s,c,false)}
   </div></article>`
 }
 export const benefits=t=>`<span class="benefits">${t.xp?'<b>'+star+'+'+t.xp+' XP</b>':''}${t.minutes?'<b>'+i('Clock3',15)+'+'+t.minutes+' Min.</b>':''}</span>`
@@ -89,11 +106,27 @@ function dashboard(s,ui){
     ${tasks(s,ui)}`
 }
 function kidView(s,ui){
-  const c=s.children.find(c=>c.id===ui.selected), r=rank(s,c)
-  return `<section class="children">${selection(s,ui)}${card(s,c,true)}
-    <div class="milestone">${star}<div>${r.next?'Noch <strong>'+(r.next-c.xp)+' XP</strong> bis Level '+(r.number+1):'Du hast das höchste Level erreicht!'}
-    </div>${btn('evolution:'+c.id,'Mein Begleiter'+i('ChevronRight',17),'link')}</div>
-    <h2>Meine Aufgaben</h2>${tasks(s,ui,true)}</section>`
+  const c=s.children.find(c=>c.id===ui.selected)
+  const r=rank(s,c)
+  return `<section class="children kid-world">${selection(s,ui)}
+    <div class="kid-playground ${c.running?'running':''}" data-child="${c.id}">
+      <div class="kid-scene">${scene(s,c,true)}</div>
+      <div class="kid-game">
+        ${handheld(s,c)}
+        <div class="kid-timer-status">${i(c.running?'Clock3':'RefreshCw',15)} <span data-hint>${hint(s,c)}</span></div>
+      </div>
+      ${s.rewards.length?`<div class="kid-rewards">${s.rewards.map((reward,j)=>{
+        const n=left(s,c,reward)
+        return `<div class="kid-reward" aria-label="${esc(reward.name)}: ${n} übrig">${j?i('Gift',40):item(8)}<div><div class="reward-count">× ${n}</div><span>${esc(reward.name)}</span></div></div>`
+      }).join('')}</div>`:''}
+    </div>
+    ${s.tasks.length?`<div class="kid-section"><h2>${i('ListChecks',23)} Aufgaben</h2><div class="kid-taskgrid">
+      ${s.tasks.map(t=>`<div class="kid-task" title="${esc(t.name)}">
+        ${item(t.icon)}
+        <div class="kid-taskname">${esc(t.name)}</div>
+        <div class="kid-prizes">${t.xp?`<span aria-label="${t.xp} Erfahrungspunkte">${star}+${t.xp}</span>`:''}${t.minutes?`<span aria-label="${t.minutes} Bonusminuten">${i('Clock3',15)}+${t.minutes}′</span>`:''}</div>
+      </div>`).join('')}
+    </div></div>`:''}</section>`
 }
 function row(icon,body,actions=''){
   return `<div class="row">${icon}<div class="grow">${body}</div>${actions}</div>`
@@ -121,10 +154,11 @@ function settings(s){
   return `<div class="heading"><h1>Einstellungen</h1></div>
     <div class="settings">
     <section class="panel"><div class="panelhead"><h2>Kinder</h2>${add('profile','Kind')}</div>
-    ${s.children.map(c=>row(avatar(s,c),esc(c.name)+'<small>'+c.age+' Jahre · Level '+rank(s,c).number+' · '+c.xp+' XP</small>',edit('profile:'+c.id,c.name+' bearbeiten'))).join('')}
+    ${s.children.map(c=>row(avatar(s,c),esc(c.name)+'<small>'+esc(petName(c))+' · '+c.age+' Jahre · Level '+rank(s,c).number+' · '+c.xp+' XP</small>',edit('profile:'+c.id,c.name+' bearbeiten'))).join('')}
     </section>
     <section class="panel"><h2>Spielzeit & Alarm</h2>
       ${row(i('RefreshCw'),'Aufladen<small>'+s.settings.factor+' Min. Pause für 1 Min. Spielzeit</small>',edit('factor','Aufladen ändern'))}
+      ${row(i(s.settings.theme==='dark'?'Moon':'Sun'),'Erscheinungsbild<small>'+(s.settings.theme==='dark'?'Dunkel':'Hell')+'</small>',btn('theme',s.settings.theme==='dark'?'Hell':'Dunkel','soft',s.settings.theme==='dark'?'Hellmodus wählen':'Dark Mode wählen'))}
       ${row(i('Bell'),'Benachrichtigungen<small>'+(s.settings.notify&&permission()==='granted'?'Aktiv':'Aus')+' · Ton '+(s.settings.sound?'an':'aus')+'</small>',edit('notifications','Alarm einstellen'))}
     </section>
     <section class="panel"><div class="panelhead"><h2>Level</h2>${s.levels.length<100?add('newlevel','Level'):''}</div>
@@ -163,7 +197,7 @@ export function formView(s,action,key,arg){
     case 'profile':return modal(c?'Profil bearbeiten':'Kind hinzufügen',nameInput(c?.name,24)+
       `<div class="pair">${num('Alter','age',c?.age??6,0,99)}
       <label>Geschlecht<select name="sex">${[['w','Weiblich'],['m','Männlich'],['x','Offen']].map(([value,label])=>`<option value="${value}" ${c?.sex===value?'selected':''}>${label}</option>`).join('')}</select></label></div>
-      <fieldset><legend>Begleiter</legend><div class="pair">${[0,1].map(n=>radio('pet',n,(c?.pet??0)===n,pet(n)+(n?'Fuchs':'Drache'))).join('')}</div></fieldset>`,'Speichern',c&&s.children.length>1)
+      <fieldset><legend>Begleiter</legend><div class="pair">${[0,1].map(n=>radio('pet',n,(c?.pet??0)===n,pet(n)+(n?'Fuchs':'Drache'))).join('')}</div></fieldset><label>Name des Begleiters<input name="petName" maxlength="24" value="${esc(c?.petName||'')}" placeholder="z. B. Funkel" autocomplete="off"></label>`,'Speichern',c&&s.children.length>1)
     case 'task':{
       const t=s.tasks.find(t=>t.id===key)
       return modal(t?'Aufgabe bearbeiten':'Neue Aufgabe',nameInput(t?.name)+
@@ -198,7 +232,7 @@ export function formView(s,action,key,arg){
     }
     case 'evolution':{
       const r=rank(s,c)
-      return modal('Dein Begleiter','<div class="stages">'+[1,3,5].map((level,n)=>`<div class="${r.stage===n?'active':''} ${r.stage<n?'future':''}">${pet(c.pet,n)}Level ${level}</div>`).join('')+'</div>'+
+      return modal(esc(petName(c)),'<div class="stages">'+[1,3,5].map((level,n)=>`<div class="${r.stage===n?'active':''} ${r.stage<n?'future':''}">${pet(c.pet,n)}Level ${level}</div>`).join('')+'</div>'+
         '<p>'+esc(c.name)+' · '+c.xp+' XP'+(r.stage===2?' · Voll entwickelt!':s.levels[r.stage?4:2]?' · Noch '+(s.levels[r.stage?4:2].xp-c.xp)+' XP bis zur nächsten Entwicklung.':'')+'</p>',null)
     }
   }

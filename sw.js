@@ -1,8 +1,8 @@
-const CACHE='levelbande-1'
+const CACHE='levelbande-2'
 const root=self.registration.scope
 const assets=['./','index.html','manifest.webmanifest','style.css','app.mjs','alerts.mjs','icons.mjs','model.mjs','views.mjs',
   ...['star.png','icon192.png','icon512.png','Nunito_400Regular.woff','Nunito_700Bold.woff',
-    ...['land0','land1','pet00','pet01','pet02','pet10','pet11','pet12',...Array.from({length:9},(_,i)=>'task'+i)].map(a=>a+'.webp')].map(a=>'assets/'+a)]
+    ...['adventure','land0','land1','pet00','pet01','pet02','pet10','pet11','pet12',...Array.from({length:9},(_,i)=>'task'+i)].map(a=>a+'.webp')].map(a=>'assets/'+a)]
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(assets)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   for(const key of await caches.keys())if(key.startsWith('levelbande-')&&key!==CACHE)await caches.delete(key)

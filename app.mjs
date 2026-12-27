@@ -116,12 +116,21 @@ function tick(){
     const c=state.children.find(c=>c.id===el.dataset.child)
     if(!c)continue
     el.querySelector('[data-clock]').textContent=clock(c.balance)
-    el.querySelector('[data-hint]').textContent=hint(state,c)
+    const hintNode=el.querySelector('[data-hint]')
+    const cap=rank(state,c).cap*MIN
+    if(hintNode)hintNode.textContent=hint(state,c)
+    const meter=el.querySelector('[data-energy]')
+    if(meter)meter.style.width=(c.balance/cap*100)+'%'
+    const status=el.querySelector('[data-status]')
+    if(status)status.textContent=c.running?'Spielt':c.balance>=cap?'Voll':'Lädt'
   }
 }
 function wake(){keepAwake(state.settings.awake&&state.children.some(c=>c.running))}
 function render(){
   if(!state.children.some(c=>c.id===ui.selected))ui.selected=state.children[0].id
+  const theme=state.settings.theme==='dark'?'dark':'light'
+  document.documentElement.dataset.theme=theme
+  document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#171a2a':'#f6f7fc'
   $('#top').innerHTML=header(state,ui)
   $('#main').innerHTML=content(state,ui)
   document.body.classList.toggle('kids',ui.kids)
@@ -168,8 +177,9 @@ document.addEventListener('click',async e=>{
   const [action,k,arg]=button.dataset.do.split(':')
   const now=sync()
   const s=state,c=s.children.find(c=>c.id===k),sel=s.children.find(c=>c.id===ui.selected)
-  if(ui.kids&&!['pick','parent','close','evolution','dismiss'].includes(action))return
+  if(ui.kids&&!['pick','parent','close','evolution','dismiss','theme'].includes(action))return
   switch(action){
+    case 'theme':s.settings.theme=s.settings.theme==='dark'?'light':'dark';save();return
     case 'dismiss':button.parentElement.remove();return
     case 'close':dialog.close();return
     case 'page':ui.page=k;ui.filter='all';ui.limit=50;break
@@ -245,10 +255,11 @@ dialog.addEventListener('submit',async e=>{
   switch(action){
     case 'celebration':dialog.close();toast('Fortschritt gespeichert',s.history.find(e=>e.id===k));return
     case 'profile':{
-      const age=n('age'),sex=data.get('sex'),pet=n('pet')
-      if(c)Object.assign(c,{name,age,sex,pet})
+      const age=n('age'),sex=data.get('sex'),pet=n('pet'),petName=String(data.get('petName')||'').trim()
+      if(c)Object.assign(c,{name,age,sex,pet,petName})
       else {
         const child=profile(name,age,sex,pet,now,s.levels[0].cap)
+        child.petName=petName
         s.children.push(child);ui.selected=child.id
       }
       break

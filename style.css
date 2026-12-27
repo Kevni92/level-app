@@ -329,3 +329,161 @@ legend{margin-bottom:8px}
   .name h2.long{font-size:16px}
   .name:has(.long)+.xp{margin-top:7px}
 }
+
+/* The timer is a handheld with a live countdown and a rechargeable battery. */
+:root{--surface:#fff;--surface-alt:#f4f4fb;--button-ink:#404259;--accent:#6646df;--accent-soft:#ece8ff;--nav-ink:#646984}
+.pet-caption{display:inline-block;margin-top:8px;padding:3px 9px;border-radius:8px;background:#ffffffdd;color:#292947;font-size:13px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.parent-timer{padding:16px 0 12px}
+.handheld{display:grid;grid-template-columns:16% minmax(0,1fr) 16%;align-items:stretch;min-height:104px;isolation:isolate;border-radius:28px 28px 34px 34px;overflow:hidden;padding:7px;gap:4px;background:#454b60;border:1px solid #2e3549;box-shadow:0 3px 0 #252b3e,0 6px 12px #24294325,inset 0 2px 0 #ffffff35}
+.handheld-grip{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;border-radius:22px 6px 7px 25px;background:#6c96db;box-shadow:inset 0 1px 1px #ffffff90,inset 0 -4px 0 #1b407d33}
+.right-grip{background:#e8a55f;border-radius:6px 22px 25px 7px;box-shadow:inset 0 1px 1px #ffffff80,inset 0 -4px 0 #a9511c40}
+.dpad{width:63%;max-width:43px;aspect-ratio:1;position:relative;margin-top:-7px;filter:drop-shadow(0 2px 0 #12254870)}
+.dpad::before,.dpad::after{content:'';position:absolute;inset:32% 0;background:#293448;border-radius:4px;box-shadow:inset 0 1px #ffffff39}
+.dpad::after{inset:0 32%;border-radius:4px;box-shadow:inset 1px 1px #ffffff39}
+.speaker{position:absolute;bottom:11%;width:45%;height:4px;border-radius:5px;background:repeating-linear-gradient(90deg,#28354b80 0 2px,transparent 2px 5px)}
+.action-buttons{position:relative;width:65%;max-width:43px;aspect-ratio:1;margin-top:-7px}
+.action-buttons b{position:absolute;width:37%;aspect-ratio:1;border-radius:50%;background:#364056;box-shadow:0 2px 0 #1c253c8c,inset 0 1px #ffffff55}
+.action-buttons b:nth-child(1){top:0;left:8%}
+.action-buttons b:nth-child(2){top:28%;right:0;background:#a34654}
+.action-buttons b:nth-child(3){bottom:0;left:10%}
+.handheld-screen{position:relative;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;overflow:hidden;border:4px solid #252b3e;border-radius:10px;background:linear-gradient(90deg,#10172872,#151e38b0 34%,#141d35b0 66%,#10172872),url(assets/adventure.webp) center/cover no-repeat,#153546;color:#fff;text-shadow:0 2px 3px #000b;padding:7px 9px 10px}
+.display-top{display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;font-size:11px;font-weight:700;line-height:1.15;color:#fffc}
+.display-top>span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.display-status{color:#d1ff99}
+.playing .display-status{color:#ffe28c}
+.handheld-screen>strong{font-variant-numeric:tabular-nums;font-weight:800;font-size:clamp(28px,4vw,39px);line-height:1.05;letter-spacing:-.04em;-webkit-text-stroke:.7px;white-space:nowrap;text-shadow:0 2px 0 #14152d,0 0 16px #132a44}
+.energy{height:8px;width:72%;max-width:220px;background:#111b2b9c;border:1px solid #ffffff73;border-radius:10px;overflow:hidden;box-shadow:0 1px 2px #111b2b99}
+.energy>div{height:100%;border-radius:10px;background:#a2e66e;box-shadow:inset 0 2px #f4ffd95e;transition:width .5s linear}
+.playing .energy>div{background:#ffd971}
+.timer-actions{margin-top:13px;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.timer-actions .start{width:auto;min-width:140px;padding-inline:12px}
+.timer-adjust{display:flex;align-items:center;gap:6px;min-width:0}
+.timer-adjust .circle{width:36px;height:36px}
+.timer-adjust small{font-size:12px;line-height:1.15;white-space:nowrap}
+.timer-hint{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:12px;color:var(--secondary);margin-top:8px;font-variant-numeric:tabular-nums}
+.kid-world{max-width:760px}
+.kid-world .tabs{gap:9px;margin-bottom:12px}
+.kid-world .tab{font-size:17px;padding:5px 15px 5px 7px}
+.kid-world .avatar{width:41px;height:41px}
+.kid-playground{display:grid;gap:14px}
+.kid-scene{overflow:hidden;border-radius:25px;border:1px solid var(--line);box-shadow:var(--shadow);background:var(--surface)}
+.children .kid-scene .scene{height:clamp(224px,34vw,330px)}
+.kid-scene .identity{top:12%;left:5%;max-width:49%;z-index:1}
+.kid-scene .hero{width:49%;height:78%;bottom:12%;right:4%}
+.kid-scene .hero:after{bottom:0}
+.kid-scene .hero .pet{height:100%}
+.kid-scene .level{font-size:16px;padding:5px 9px}
+.kid-scene .name{display:grid;justify-items:start;gap:8px}
+.kid-scene .name h2{color:#252844}
+.kid-scene .xp{max-width:100%;width:100%;min-width:110px;margin-top:11px}
+.kid-scene .xp strong{font-size:15px}
+.pet-nametag{position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;max-width:100%;white-space:nowrap;overflow:hidden;padding:5px 11px;background:#fff9e7;border:2px solid #8a6743;border-radius:12px;color:#40303b;font-size:16px;font-weight:800;box-shadow:0 2px 0 #8b67477d}
+.pet-nametag span{overflow:hidden;text-overflow:ellipsis}
+.kid-game{min-width:0}
+.kid-game .handheld{min-height:138px;grid-template-columns:17% minmax(0,1fr) 17%;padding:8px;gap:5px;border-radius:37px 37px 41px 41px}
+.kid-game .handheld-grip{border-radius:28px 7px 8px 31px}
+.kid-game .right-grip{border-radius:7px 28px 31px 8px}
+.kid-game .display-top{font-size:13px}
+.kid-game .handheld-screen{padding:10px 12px 12px;gap:8px}
+.kid-game .handheld-screen>strong{font-size:clamp(37px,7vw,55px);-webkit-text-stroke:1px}
+.kid-game .energy{height:10px;width:83%}
+.kid-timer-status{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--secondary);font-size:13px;font-weight:700;margin:9px auto 0;font-variant-numeric:tabular-nums}
+.kid-rewards{display:flex;flex-wrap:wrap;gap:10px}
+.kid-reward{flex:1;min-width:120px;display:flex;align-items:center;justify-content:center;gap:11px;background:var(--surface);border:1px solid var(--line);border-radius:17px;padding:10px 13px;text-align:left;box-shadow:var(--shadow)}
+.kid-reward .item{width:47px;height:47px}
+.kid-reward>svg{color:var(--accent)}
+.kid-reward>div{min-width:0}
+.kid-reward .reward-count{font-size:24px;line-height:1.1;font-weight:800;letter-spacing:-.035em;-webkit-text-stroke:.6px}
+.kid-reward span{font-size:12px;color:var(--secondary);display:block;overflow-wrap:anywhere}
+.kid-section{margin-top:23px}
+.kid-section h2{display:flex;align-items:center;gap:8px}
+.kid-section h2 svg{color:var(--accent)}
+.kid-taskgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:11px}
+.kid-task{min-width:0;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:19px;display:flex;flex-direction:column;align-items:center;text-align:center;padding:12px 5px 9px;gap:5px}
+.kid-task .item{width:clamp(55px,10vw,83px);height:clamp(55px,10vw,83px);filter:drop-shadow(0 3px 0 #18223b13)}
+.kid-taskname{font-size:13px;line-height:1.15;font-weight:700;overflow-wrap:anywhere;flex:1;display:grid;align-content:center;min-height:29px}
+.kid-prizes{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.kid-prizes span{display:inline-flex;align-items:center;gap:3px;background:var(--surface-alt);border-radius:7px;padding:3px 6px;color:#946119;font-size:13px;font-weight:800;white-space:nowrap}
+.kid-prizes span:has(svg){color:var(--accent)}
+.kid-prizes .star{width:14px;height:14px}
+
+:root[data-theme="dark"]{
+  color-scheme:dark;--paper:#171a2a;--surface:#222638;--surface-alt:#30364c;--ink:#f0f0fb;--secondary:#b1bad6;--purple:#bbaaff;--accent:#c6b7ff;--lav:#393057;--accent-soft:#3c3258;--line:#3a4159;--button-ink:#e0e5f7;--nav-ink:#b8c0da;--shadow:0 3px 0 #0002,0 5px 16px #0002
+}
+[data-theme=dark] #top,[data-theme=dark] .card,[data-theme=dark] .task,[data-theme=dark] .panel,[data-theme=dark] .row,[data-theme=dark] .milestone,[data-theme=dark] dialog{background:var(--surface)}
+[data-theme=dark] nav button{color:var(--nav-ink)}
+[data-theme=dark] nav button.current,[data-theme=dark] .soft,[data-theme=dark] .tab.active{background:var(--lav);color:var(--accent)}
+[data-theme=dark] .mode{border-color:#5e527c}
+[data-theme=dark] .circle,[data-theme=dark] .reward strong,[data-theme=dark] .bell{background:var(--surface-alt);color:var(--button-ink);border-color:var(--line)}
+[data-theme=dark] .primary{background:#7654e3;color:#fff;box-shadow:0 3px 0 #5335b2}
+[data-theme=dark] .running .primary{background:#b84930;box-shadow:0 3px 0 #842d20}
+[data-theme=dark] .running small,[data-theme=dark] .tab small{color:#ffb49a}
+[data-theme=dark] .tab{color:var(--nav-ink)}
+[data-theme=dark] .benefits b,[data-theme=dark] .kid-prizes span{color:#ffcf74}
+[data-theme=dark] .benefits b:has(svg),[data-theme=dark] .kid-prizes span:has(svg){color:var(--accent)}
+[data-theme=dark] .task .circle{background:#393057;color:var(--accent)}
+[data-theme=dark] input:not([type=checkbox],[type=radio]),[data-theme=dark] select{background:#1b2032;border-color:#48516f;color:var(--ink)}
+[data-theme=dark] .choice:has(:checked),[data-theme=dark] .stages .active{background:var(--lav);color:var(--accent);border-color:var(--accent)}
+[data-theme=dark] .danger,[data-theme=dark] .error{color:#ff9fac}
+[data-theme=dark] .scene{background-image:linear-gradient(110deg,#141b46ba,#1c234b30),var(--bg)}
+[data-theme=dark] .scene:before{display:none}
+[data-theme=dark] .scene .name h2,[data-theme=dark] .scene .xp strong{color:#fff;text-shadow:0 2px 4px #17203f}
+[data-theme=dark] .track{border-color:#d6dafa;background:#232e528c}
+[data-theme=dark] .pet-caption{background:#18233cbb;color:#fff}
+[data-theme=dark] .more{background:#202942dd;border-color:#bbc6e57a;color:white}
+[data-theme=dark] #toast{background:#42496a;color:white}
+[data-theme=dark] .handheld{box-shadow:0 3px 0 #101421,0 6px 18px #0003,inset 0 2px 0 #ffffff25}
+@media(min-width:761px){
+  .kid-playground{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+  .kid-scene{grid-column:1/-1}
+  .kid-rewards{align-self:stretch}
+  .kid-reward{align-self:center;justify-content:center;min-height:96px}
+}
+@media(max-width:1110px){
+  .right{gap:7px}
+  .timer-actions .start{min-width:120px}
+}
+@media(max-width:960px){
+  [data-theme=dark] nav{background:var(--surface);border-color:var(--line)}
+  [data-theme=dark] nav button.current{background:var(--lav)}
+  .timer-adjust small{white-space:normal}
+}
+@media(max-width:760px){
+  .handheld{min-height:105px;border-radius:25px 25px 30px 30px}
+  .timer-actions .start{min-width:120px}
+  .kid-world .tab{font-size:15px}
+  .kid-scene .scene{height:clamp(213px,58vw,280px)!important}
+  .kid-scene .level{font-size:14px}
+  .kid-scene .name h2{font-size:28px}
+  .kid-scene .name h2.long{font-size:18px}
+  .kid-taskgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .kid-task .item{width:clamp(50px,16vw,77px);height:clamp(50px,16vw,77px)}
+  .kid-prizes span{padding:3px 4px;font-size:12px}
+  .kid-prizes{gap:3px}
+  .theme-toggle{width:36px;flex:none}
+  .toolbar .right{gap:4px}
+}
+@media(max-width:440px){
+  .toolbar .mode{min-width:38px;min-height:40px;padding:8px}
+  .toolbar .mode span{display:none}
+  .toolbar .mode svg{display:block;width:21px;height:21px}
+  .kid-scene .pet-nametag{font-size:14px}
+  .kid-game .handheld{min-height:127px}
+  .kid-game .handheld-screen{padding:8px 7px 10px}
+  .kid-game .display-top{font-size:11px}
+}
+@media(max-width:355px){
+  .timer-adjust .circle{width:32px;height:32px}
+  .timer-actions .start{min-width:104px;padding-inline:7px}
+  .timer-adjust small{font-size:11px;max-width:42px}
+  .display-top{font-size:10px}
+  .display-top svg{width:11px}
+  .kid-taskgrid{gap:7px}
+  .kid-taskname{font-size:12px}
+  .kid-prizes span{font-size:11px}
+  .kid-game .handheld-screen>strong{font-size:34px}
+}
+@media(hover:hover){
+  [data-theme=dark] .soft:hover,[data-theme=dark] .circle:hover,[data-theme=dark] .bell:hover,[data-theme=dark] nav button:hover{background:#494166;color:#f1eaff}
+  [data-theme=dark] .primary:hover{background:#6241cb}
+}

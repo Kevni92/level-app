@@ -25,3 +25,7 @@ Kein Build nötig. Mit einem lokalen HTTP-Server im Projektverzeichnis öffnen. 
 Tests mit Node.js 22 oder neuer über `node --test`. Der Pages-Workflow veröffentlicht nur die App-Dateien bei einem Push auf `main`.
 
 Schrift Nunito (SIL OFL) und Lucide-Symbole, Lizenztexte im Verzeichnis assets. Die Illustrationen wurden für die App generiert.
+
+## Darstellung
+
+Der Sonne-/Mond-Schalter wechselt zwischen heller und dunkler Oberfläche, auch im Kindermodus. Die Auswahl wird lokal gespeichert. Im Kinderprofil können die Begleiter einen eigenen Namen bekommen. Der Timer erscheint auf einer illustrierten Fantasy-Handheld-Konsole mit Live-Anzeige und einer Balkenanzeige für das Zeitguthaben. Die Kinderansicht nutzt große Aufgabenbilder und kurze Beschriftungen. Buchungen und Timer-Steuerung bleiben im Elternbereich.
