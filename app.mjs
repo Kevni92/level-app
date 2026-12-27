@@ -1,0 +1,325 @@
+import {MIN,id,day,profile,fresh,rank,record,settle,changeTime,signedTime,grant,redeem,undo,verify} from './model.mjs'
+import {content,header,modal,formView,esc,pet,hint,clock,star} from './views.mjs'
+import {keepAwake,permission,unlockSound,alertUser} from './alerts.mjs'
+import {icon} from './icons.mjs'
+
+const $=q=>document.querySelector(q)
+const dialog=$('#modal'), box=$('#toast'), key='levelbande.v1'
+const ui={page:'home',kids:false,filter:'all',limit:50}
+let state, previous, context, backup, toastTimer, storage=true
+function warn(message){
+  $('#warning').hidden=false
+  $('#warning').textContent=message
+}
+function persist(){
+  if(!storage)return
+  try{
+    previous=JSON.stringify(state)
+    localStorage.setItem(key,previous)
+  }catch{
+    storage=false
+    warn('Keine dauerhafte Speicherung möglich. Bitte sichere deine Daten unter Einstellungen.')
+  }
+}
+// Optional first-run setup stays in the URL fragment. Never send names to the host.
+function firstRun(){
+  const initial=new URLSearchParams(location.hash.slice(1)).getAll('kind')
+  if(!initial.length)return
+  history.replaceState(null,'',location.pathname+location.search)
+  const profiles=initial.slice(0,10).map(p=>p.split(',')).map(([name,age,sex])=>[name?.trim(),Number(age),sex])
+  if(profiles.every(([n,a,g])=>n&&n.length<=24&&Number.isInteger(a)&&a>=0&&a<100&&['m','w','x'].includes(g)))return profiles
+}
+function start(){
+  const profiles=firstRun()
+  try{
+    previous=localStorage.getItem(key)
+    if(previous){
+      const loaded=JSON.parse(previous)
+      if(!verify(loaded))throw Error()
+      state=loaded
+    }
+  }catch{
+    storage=false
+    warn('Lokale Daten sind nicht lesbar. Änderungen bleiben nur bis zum Schließen erhalten. Bitte sichere deinen Stand.')
+  }
+  state??=fresh(Date.now(),profiles)
+  ui.selected=state.children[0].id
+  sync()
+  persist()
+  render()
+}
+function toast(message,event){
+  clearTimeout(toastTimer)
+  box.innerHTML='<span>'+esc(message)+'</span>'+(event?`<button data-do="undo:${event.id}">${icon('Undo2',17)}Rückgängig</button>`:'')
+  box.classList.add('visible')
+  toastTimer=setTimeout(hideToast, event?5500:3300)
+}
+function hideToast(){
+  box.classList.remove('visible')
+  box.replaceChildren()
+}
+function fail(message) {
+  const err=dialog.querySelector('.error')
+  if(!err)return toast(message)
+  err.textContent=message
+  err.hidden=false
+  err.scrollIntoView({block:'nearest'})
+}
+function open(html,action,key,arg){
+  context={action,key,arg}
+  dialog.innerHTML=html
+  if(!dialog.open)dialog.showModal()
+  dialog.scrollTop=0
+}
+function alarm(c,expiry){
+  const text=c.name+'s Spielzeit ist vorbei.'
+  const tag=c.id+'-'+expiry
+  const el=document.createElement('div')
+  el.innerHTML=icon('AlarmClock')+'<span>'+esc(text)+'</span><button data-do="dismiss">OK</button>'
+  $('#alerts').append(el)
+  alertUser(state.settings,text,tag)
+}
+function sync(){
+  const now=Date.now()
+  let changed=false,save=false
+  if(storage){
+    try{
+      const data=localStorage.getItem(key)
+      if(data && data!==previous){
+        const loaded=JSON.parse(data)
+        if(verify(loaded)){
+          previous=data
+          state=loaded
+          if(dialog.open)dialog.close()
+          changed=true
+        }
+      }
+    }catch{warn('Browserdaten konnten nicht abgeglichen werden.')}
+  }
+  for(const c of state.children){
+    const wasEmpty=c.balance===0, yesterday=c.date!==day(now)
+    const expiry=settle(state,c,now)
+    if(expiry!==null)alarm(c,expiry)
+    if(expiry!==null||yesterday||wasEmpty!==!c.balance){changed=true;save=true}
+  }
+  if(save)persist()
+  if(changed)render()
+  return now
+}
+function tick(){
+  sync()
+  for(const el of document.querySelectorAll('[data-child]')){
+    const c=state.children.find(c=>c.id===el.dataset.child)
+    if(!c)continue
+    el.querySelector('[data-clock]').textContent=clock(c.balance)
+    el.querySelector('[data-hint]').textContent=hint(state,c)
+  }
+}
+function wake(){keepAwake(state.settings.awake&&state.children.some(c=>c.running))}
+function render(){
+  if(!state.children.some(c=>c.id===ui.selected))ui.selected=state.children[0].id
+  $('#top').innerHTML=header(state,ui)
+  $('#main').innerHTML=content(state,ui)
+  document.body.classList.toggle('kids',ui.kids)
+  document.querySelectorAll('[data-child]').forEach(el=>el.classList.toggle('selected',el.dataset.child===ui.selected))
+  for(const el of document.querySelectorAll('.tabs .active'))el.parentNode.scrollLeft=el.offsetLeft-el.parentNode.offsetLeft-30
+  wake()
+}
+function save(){persist();render()}
+function drawLevel(c,event){
+  const r=rank(state,c)
+  open(modal('Level '+r.number+' erreicht!',
+    `<div class="celebrate p${c.pet}">${pet(c.pet,r.stage)}</div>
+     <h3>Stark, ${esc(c.name)}!</h3><p>${esc(event.detail)}<br>Jetzt passen ${r.cap} Minuten auf dein Zeitkonto.</p>`,'Weiter'),'celebration',event.id)
+}
+function exportData(){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}))
+  a.download='Levelbande-'+day(Date.now())+'.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='importfile')return
+  const file=e.target.files[0]
+  e.target.value=''
+  if(!file)return
+  try{
+    if(file.size>5e6)throw Error()
+    const parsed=JSON.parse(await file.text())
+    if(!verify(parsed))throw Error()
+    backup=parsed
+    open(modal('Sicherung einlesen','<p>Der aktuelle Stand wird durch die Sicherung mit '+parsed.children.length+' Kinderprofilen ersetzt. Laufende Timer werden bis jetzt abgerechnet.</p>','Stand ersetzen'),'restore')
+  }catch{toast('Diese Datei ist keine gültige Levelbande-Sicherung.')}
+})
+async function notificationSettings(form){
+  const notify=form.has('notify')
+  if(notify&&permission()==='default')await Notification.requestPermission()
+  return {notify:notify&&permission()==='granted',sound:form.has('sound'),awake:form.has('awake')}
+}
+document.addEventListener('click',async e=>{
+  const button=e.target.closest('button[data-do]')
+  if(!button)return
+  unlockSound()
+  const [action,k,arg]=button.dataset.do.split(':')
+  const now=sync()
+  const s=state,c=s.children.find(c=>c.id===k),sel=s.children.find(c=>c.id===ui.selected)
+  if(ui.kids&&!['pick','parent','close','evolution','dismiss'].includes(action))return
+  switch(action){
+    case 'dismiss':button.parentElement.remove();return
+    case 'close':dialog.close();return
+    case 'page':ui.page=k;ui.filter='all';ui.limit=50;break
+    case 'more':ui.limit+=50;render();return
+    case 'kids':case 'parent':ui.kids=action==='kids';ui.page='home';hideToast();break
+    case 'pick':
+      if(ui.page==='history'){ui.filter=k;ui.limit=50}
+      else ui.selected=k
+      render();return
+    case 'toggle':
+      if(!c?.balance)return
+      c.running=!c.running
+      record(s,c,now,c.running?'Timer gestartet':'Timer pausiert',clock(c.balance)+' übrig','timer')
+      save();return
+    case 'minutes':dialog.querySelector('[name=minutes]').value=k;return
+    case 'grant':{
+      const t=s.tasks.find(t=>t.id===k)
+      if(!t)return
+      const event=grant(s,sel,t,now)
+      save()
+      if(event.up)drawLevel(sel,event)
+      else toast(sel.name+' · '+event.detail,event)
+      const sprite=$('.selected .hero')
+      if(sprite&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        sprite.animate([{transform:'translateY(0)'},{transform:'translateY(-13px)'},{transform:'translateY(0)'}],{duration:420})
+      return
+    }
+    case 'redeem':{
+      const r=s.rewards.find(r=>r.id===arg)
+      if(!r||!c)return
+      const ev=redeem(s,c,r,now)
+      if(ev){save();toast(c.name+' · '+r.name+' eingelöst',ev)}
+      return
+    }
+    case 'undo':{
+      const event=s.history.find(e=>e.id===k)
+      const owner=s.children.find(c=>c.id===event?.child)
+      if(owner&&undo(s,owner,event,now)){save();toast('Eintrag rückgängig gemacht.')}
+      else toast('Nur der letzte Eintrag pro Kind lässt sich zurücknehmen.')
+      return
+    }
+    case 'export':exportData();return
+    case 'import':$('#importfile').click();return
+    case 'delete':{
+      const {action,key}=context
+      const warning=action==='profile'?'Das Profil wird mit allen zugehörigen Einträgen gelöscht.':'Der Eintrag wird entfernt. Diese Änderung kann nicht rückgängig gemacht werden.'
+      open(modal('Wirklich löschen?','<p>'+warning+'</p>','Jetzt löschen'),'erase',key,action)
+      return
+    }
+    case 'test':{
+      const cfg=await notificationSettings(new FormData(dialog.querySelector('form')))
+      const sent=await alertUser(cfg,'Dein Timer-Alarm funktioniert.','test',true)
+      const result=dialog.querySelector('.error')
+      result.hidden=false
+      result.textContent=sent?'Testbenachrichtigung gesendet.':cfg.sound?'Signalton getestet. Keine Browser-Meldung gesendet.':'Bitte erlaube Meldungen oder aktiviere den Ton.'
+      return
+    }
+    default:open(formView(s,action,k,arg),action,k,arg);return
+  }
+  render()
+  window.scrollTo(0,0)
+})
+dialog.addEventListener('submit',async e=>{
+  e.preventDefault()
+  const now=sync()
+  if(!dialog.open)return
+  const s=state,{action,key:k,arg}=context, data=new FormData(e.target)
+  const n=key=>Number(data.get(key)), name=data.get('name')?.trim()
+  const c=s.children.find(c=>c.id===k)
+  let message='Gespeichert'
+  if(data.has('name')&&!name)return fail('Bitte gib einen Namen ein.')
+  switch(action){
+    case 'celebration':dialog.close();toast('Fortschritt gespeichert',s.history.find(e=>e.id===k));return
+    case 'profile':{
+      const age=n('age'),sex=data.get('sex'),pet=n('pet')
+      if(c)Object.assign(c,{name,age,sex,pet})
+      else {
+        const child=profile(name,age,sex,pet,now,s.levels[0].cap)
+        s.children.push(child);ui.selected=child.id
+      }
+      break
+    }
+    case 'task':{
+      const t={name,xp:n('xp'),minutes:n('minutes'),icon:n('icon')}
+      if(!t.xp&&!t.minutes)return fail('Vergib mindestens einen XP oder eine Bonusminute.')
+      if(k)Object.assign(s.tasks.find(t=>t.id===k),t)
+      else s.tasks.push({...t,id:id()})
+      break
+    }
+    case 'factor':
+      for(const child of s.children)child.carry=Math.floor(child.carry*n('factor')/s.settings.factor)
+      s.settings.factor=n('factor');break
+    case 'newlevel':case 'level':{
+      const l={xp:n('xp'),cap:n('cap')}
+      if(action==='newlevel'){
+        s.levels.push(l)
+        for(const r of s.rewards)r.limits.push(r.limits.at(-1))
+      }else s.levels[k]=l
+      break
+    }
+    case 'reward':{
+      const r={name,limits:s.levels.map((_,j)=>n('limit'+j))}
+      if(k)Object.assign(s.rewards.find(r=>r.id===k),r)
+      else s.rewards.push({...r,id:id()})
+      break
+    }
+    case 'adjust':{
+      const running=c.running
+      const delta=changeTime(s,c,n('sign')*n('minutes')*MIN)
+      if(running&&!c.running)alarm(c,now)
+      if(delta)record(s,c,now,'Spielzeit angepasst',signedTime(delta),'time')
+      message=c.name+' · '+(delta?signedTime(delta):'Grenze erreicht')
+      break
+    }
+    case 'notifications':{
+      const settings=await notificationSettings(data)
+      if(!dialog.open||s!==state)return
+      Object.assign(s.settings,settings)
+      if(data.has('notify')&&!settings.notify)message='Benachrichtigungen wurden nicht erlaubt.'
+      break
+    }
+    case 'erase':
+      if(arg==='profile'&&s.children.length>1){
+        s.children=s.children.filter(c=>c.id!==k)
+        s.history=s.history.filter(e=>e.child!==k)
+      }
+      if(arg==='task')s.tasks=s.tasks.filter(t=>t.id!==k)
+      if(arg==='reward'){
+        s.rewards=s.rewards.filter(r=>r.id!==k)
+        for(const child of s.children)delete child.redeemed[k]
+      }
+      if(arg==='level'&&s.levels.length>1&&Number(k)===s.levels.length-1){
+        s.levels.pop()
+        for(const r of s.rewards)r.limits.pop()
+      }
+      message='Gelöscht'
+      break
+    case 'restore':
+      state=backup
+      backup=null
+      state.settings.notify&&=permission()==='granted'
+      ui.selected=state.children[0].id
+      ui.page='home'
+      message='Sicherung geladen'
+      break
+  }
+  for(const child of state.children)settle(state,child,Date.now())
+  dialog.close()
+  save()
+  toast(message)
+})
+document.addEventListener('visibilitychange',()=>{tick();wake()})
+window.addEventListener('storage',e=>{if(e.key===key)tick()})
+window.addEventListener('pageshow',tick)
+document.addEventListener('pointerdown',unlockSound,{once:true})
+start()
+setInterval(tick,500)
