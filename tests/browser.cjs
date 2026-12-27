@@ -44,7 +44,7 @@ async function smoke(browser){
   await click('Übersicht')
   await page.context().setOffline(true)
   await page.reload()
-  await page.getByRole('heading',{name:'Mia'}).waitFor()
+  await page.getByRole('heading',{name:'Mia',exact:true}).waitFor()
   assert.deepEqual(errors,[])
 }
 ;(async()=>{

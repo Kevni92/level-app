@@ -22,6 +22,6 @@ Die Zustände liegen im lokalen Browserspeicher des jeweiligen Geräts. Die Uhr 
 
 Kein Build nötig. Mit einem lokalen HTTP-Server im Projektverzeichnis öffnen. Für Service Worker und Systemmeldungen ist HTTPS oder localhost erforderlich. Nach dem ersten vollständigen Laden werden die App-Dateien offline vorgehalten. Bei Asset-Updates die Cache-Version in sw.js erhöhen.
 
-Tests mit Node.js 22 oder neuer über `node --test`. Der Pages-Workflow veröffentlicht nur die App-Dateien bei einem Push auf `gh-pages`. Zum Aktualisieren diesen Branch auf den getesteten Stand von `main` bringen.
+Tests mit Node.js 22 oder neuer über `node --test`. Der Pages-Workflow veröffentlicht nur die App-Dateien bei einem Push auf `main`.
 
 Schrift Nunito (SIL OFL) und Lucide-Symbole, Lizenztexte im Verzeichnis assets. Die Illustrationen wurden für die App generiert.
