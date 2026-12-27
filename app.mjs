@@ -1,10 +1,10 @@
-import {MIN,id,day,profile,fresh,rank,record,settle,changeTime,signedTime,grant,redeem,undo,verify,migrate,valuesAt,attrText,attributeTypes,attributeIssues,rebaseCarry} from './model.mjs'
+import {MIN,id,day,profile,fresh,rank,record,settle,changeTime,signedTime,grant,redeem,undo,verify,migrate,valuesAt,attrText,attributeTypes,attributeIssues,rebaseCarry,calendarDay,adjustCoins,purchase,signedCoins,isSystem} from './model.mjs'
 import {content,header,modal,formView,esc,pet,hint,clock,star,modifierRow,modifierOptions,modifierPreview} from './views.mjs'
 import {keepAwake,permission,unlockSound,alertUser} from './alerts.mjs'
 import {icon} from './icons.mjs'
 
 const $=q=>document.querySelector(q)
-const dialog=$('#modal'), box=$('#toast'), key='levelbande.v2', legacyKey='levelbande.v1'
+const dialog=$('#modal'), box=$('#toast'), key='levelbande.v3', legacyKeys=['levelbande.v2','levelbande.v1']
 const ui={page:'home',kids:false,filter:'all',limit:50}
 let state, previous, context, backup, toastTimer, storage=true
 function warn(message){
@@ -33,7 +33,7 @@ function start(){
   const profiles=firstRun()
   try{
     previous=localStorage.getItem(key)
-    const saved=previous??localStorage.getItem(legacyKey)
+    const saved=previous??legacyKeys.map(k=>localStorage.getItem(k)).find(v=>v!==null)
     if(saved){
       const loaded=JSON.parse(saved)
       if(!verify(loaded))throw Error()
@@ -102,7 +102,7 @@ function sync(){
     }catch{warn('Browserdaten konnten nicht abgeglichen werden.')}
   }
   for(const c of state.children){
-    const wasEmpty=c.balance===0, yesterday=c.date!==day(now)
+    const wasEmpty=c.balance===0, yesterday=c.date!==day(now)||c.coinDay<calendarDay(now)
     const expiry=settle(state,c,now)
     if(expiry!==null)alarm(c,expiry)
     if(expiry!==null||yesterday||wasEmpty!==!c.balance){changed=true;save=true}
@@ -186,7 +186,7 @@ document.addEventListener('click',async e=>{
   const [action,k,arg]=button.dataset.do.split(':')
   const now=sync()
   const s=state,c=s.children.find(c=>c.id===k),sel=s.children.find(c=>c.id===ui.selected)
-  if(ui.kids&&!['pick','parent','close','evolution','dismiss','theme'].includes(action))return
+  if(ui.kids&&!['pick','parent','close','evolution','dismiss','theme','shop'].includes(action))return
   switch(action){
     case 'theme':s.settings.theme=s.settings.theme==='dark'?'light':'dark';save();return
     case 'dismiss':button.parentElement.remove();return
@@ -232,6 +232,17 @@ document.addEventListener('click',async e=>{
         sprite.animate([{transform:'translateY(0)'},{transform:'translateY(-13px)'},{transform:'translateY(0)'}],{duration:420})
       return
     }
+    case 'shop':
+      if(c)open(formView(s,'shop',c.id,ui.kids?'view':'buy'),'shop',c.id,ui.kids?'view':'buy')
+      return
+    case 'buy':{
+      const product=s.shop.find(p=>p.id===arg)
+      if(!c||!product)return
+      const ev=purchase(s,c,product,now)
+      if(!ev)return fail('Nicht genug Münzen.')
+      dialog.close();save();toast(c.name+' · '+product.name+' gekauft',ev)
+      return
+    }
     case 'redeem':{
       const r=s.attributes.find(r=>r.id===arg)
       if(!r||!c)return
@@ -250,7 +261,7 @@ document.addEventListener('click',async e=>{
     case 'import':$('#importfile').click();return
     case 'delete':{
       const {action,key}=context
-      const warning=action==='profile'?'Das Profil wird mit allen zugehörigen Einträgen gelöscht.':action==='attribute'?'Das Attribut und seine Modifikatoren werden aus allen Leveln entfernt. Der bisherige Verlauf bleibt erhalten.':'Der Eintrag wird entfernt. Diese Änderung kann nicht rückgängig gemacht werden.'
+      const warning=action==='profile'?'Das Profil wird mit allen zugehörigen Einträgen gelöscht.':action==='product'?'Die Belohnung wird aus dem Laden entfernt. Bisherige Käufe bleiben im Verlauf.':action==='attribute'?'Das Attribut und seine Modifikatoren werden aus allen Leveln entfernt. Der bisherige Verlauf bleibt erhalten.':'Der Eintrag wird entfernt. Diese Änderung kann nicht rückgängig gemacht werden.'
       open(modal('Wirklich löschen?','<p>'+warning+'</p>','Jetzt löschen'),'erase',key,action)
       return
     }
@@ -319,15 +330,16 @@ dialog.addEventListener('submit',async e=>{
       const age=n('age'),sex=data.get('sex'),pet=n('pet'),petName=String(data.get('petName')||'').trim()
       if(c)Object.assign(c,{name,age,sex,pet,petName})
       else {
-        const child=profile(name,age,sex,pet,now,rank(s,{xp:0}).cap)
+        const r=rank(s,{xp:0})
+        const child=profile(name,age,sex,pet,now,r.cap,r.allowance)
         child.petName=petName
         s.children.push(child);ui.selected=child.id
       }
       break
     }
     case 'task':{
-      const t={name,xp:n('xp'),minutes:n('minutes'),icon:n('icon')}
-      if(!t.xp&&!t.minutes)return fail('Vergib mindestens einen XP oder eine Bonusminute.')
+      const t={name,xp:n('xp'),minutes:n('minutes'),coins:n('coins'),icon:n('icon')}
+      if(!t.xp&&!t.minutes&&!t.coins)return fail('Vergib XP, Bonusminuten oder Münzen.')
       if(k)Object.assign(s.tasks.find(t=>t.id===k),t)
       else s.tasks.push({...t,id:id()})
       break
@@ -344,6 +356,19 @@ dialog.addEventListener('submit',async e=>{
       if(a)Object.assign(a,{base:n('base'),name:name??a.name,...(kind==='value'?{unit:String(data.get('unit')||'').trim()}: {})})
       else s.attributes.push({id:id(),name,kind,base:n('base'),...(kind==='value'?{unit:String(data.get('unit')||'').trim()}: {})})
       break
+    }
+    case 'product':{
+      const product={name,price:n('price'),icon:n('icon')}
+      if(k)Object.assign(s.shop.find(p=>p.id===k),product)
+      else s.shop.push({...product,id:id()})
+      break
+    }
+    case 'coins':{
+      const ev=adjustCoins(s,c,n('sign')*n('coins'),now)
+      dialog.close()
+      save()
+      toast(ev?c.name+' · '+signedCoins(ev.coins):'Keine Änderung',ev)
+      return
     }
     case 'adjust':{
       const running=c.running
@@ -366,6 +391,7 @@ dialog.addEventListener('submit',async e=>{
         s.history=s.history.filter(e=>e.child!==k)
       }
       if(arg==='task')s.tasks=s.tasks.filter(t=>t.id!==k)
+      if(arg==='product')s.shop=s.shop.filter(p=>p.id!==k)
       if(arg==='attribute'&&s.attributes.some(a=>a.id===k&&['daily','value'].includes(a.kind))){
         s.attributes=s.attributes.filter(a=>a.id!==k)
         for(const l of s.levels)delete l.mods[k]

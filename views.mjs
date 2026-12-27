@@ -1,5 +1,5 @@
 import {icon as i} from './icons.mjs'
-import {rank,left,MIN,day,reversible,valuesAt,attrText,modText,attributeTypes,attrUnit,dailyRewards,customValues} from './model.mjs'
+import {rank,left,MIN,day,reversible,valuesAt,attrText,modText,attributeTypes,attrUnit,dailyRewards,customValues,isSystem,MAX_WALLET} from './model.mjs'
 import {permission} from './alerts.mjs'
 
 const nav=[['home','LayoutGrid','Übersicht'],['tasks','ListChecks','Aufgaben'],['history','History','Verlauf'],['settings','Settings','Einstellungen']]
@@ -12,6 +12,8 @@ export const clock=ms=>{
   return [Math.floor(sec/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
 export const star='<img class="star" src="assets/star.png" alt="">'
+export const coin='<span class="coin" aria-hidden="true">◆</span>'
+const coinAmount=n=>n.toLocaleString(lang)
 export const item=n=>`<img class="item" src="assets/task${n}.webp" alt="">`
 export const pet=(type,stage=0)=>`<img class="pet" src="assets/pet${type}${stage}.webp" alt="${type?'Fuchs':'Drache'}">`
 const btn=(action,body,cls='',label='')=>`<button type="button" class="${cls}" data-do="${action}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${body}</button>`
@@ -43,7 +45,7 @@ function scene(s,c,childView=false) {
     ${childView?'':btn('profile:'+c.id,i('Ellipsis',21),'more','Profil von '+c.name+' bearbeiten')}
     </div>`
 }
-const attrIcon=(a,size=24)=>a.kind==='time'?i('Gamepad2',size):a.kind==='recharge'?i('RefreshCw',size):a.kind==='daily'?(a.name.toLowerCase()==='süßigkeiten'?item(8):i('Gift',size)):i('Star',size)
+const attrIcon=(a,size=24)=>a.kind==='time'?i('Gamepad2',size):a.kind==='recharge'?i('RefreshCw',size):a.kind==='currency'?coin:a.kind==='daily'?(a.name.toLowerCase()==='süßigkeiten'?item(8):i('Gift',size)):i('Star',size)
 function rewards(s,c,kids){
   const values=rank(s,c).values
   return dailyRewards(s).map(r=>{
@@ -71,6 +73,14 @@ function handheld(s,c){
     <div class="handheld-grip right-grip" aria-hidden="true"><div class="action-buttons"><b></b><b></b><b></b></div><div class="speaker"></div></div>
   </div>`
 }
+function wallet(s,c,kids=false){
+  const r=rank(s,c)
+  return `<div class="wallet ${kids?'kid-wallet':''}">
+    <div class="wallet-value">${coin}<div><strong data-wallet>${coinAmount(c.wallet)}</strong><small>${kids?'Münzen':'Münzen · +'+r.allowance+' täglich'}</small></div></div>
+    <div class="wallet-actions">${kids?'':btn('coins:'+c.id,i('SlidersHorizontal',19),'circle','Münzen ändern für '+c.name)}
+      ${btn('shop:'+c.id,i('Gift',19)+'Laden','soft','Laden für '+c.name)}</div>
+  </div>`
+}
 function card(s,c){
   const r=rank(s,c)
   return `<article class="card ${c.running?'running':''}" data-child="${c.id}">
@@ -88,11 +98,12 @@ function card(s,c){
       </div>
       <small class="timer-hint">${i(c.running?'Clock3':'RefreshCw',14)} <span data-hint>${hint(s,c)}</span></small>
     </div>
+    ${wallet(s,c)}
     ${rewards(s,c,false)}
     ${customValues(s).map(a=>`<div class="reward stat-value"><div>${attrIcon(a)}<span>${esc(a.name)}</span></div><strong>${esc(attrText(a,r.values[a.id]))}</strong></div>`).join('')}
   </div></article>`
 }
-export const benefits=t=>`<span class="benefits">${t.xp?'<b>'+star+'+'+t.xp+' XP</b>':''}${t.minutes?'<b>'+i('Clock3',15)+'+'+t.minutes+' Min.</b>':''}</span>`
+export const benefits=t=>`<span class="benefits">${t.xp?'<b>'+star+'+'+t.xp+' XP</b>':''}${t.minutes?'<b>'+i('Clock3',15)+'+'+t.minutes+' Min.</b>':''}${t.coins?'<b class="coin-benefit">'+coin+'+'+t.coins+'</b>':''}</span>`
 function tasks(s,ui,kids=false) {
   return `<div class="taskgrid">${s.tasks.map(t=>{
     const content=item(t.icon)+'<span class="taskname">'+esc(t.name)+benefits(t)+'</span>'
@@ -118,6 +129,7 @@ function kidView(s,ui){
         ${handheld(s,c)}
         <div class="kid-timer-status">${i(c.running?'Clock3':'RefreshCw',15)} <span data-hint>${hint(s,c)}</span></div>
       </div>
+      ${wallet(s,c,true)}
       ${dailyRewards(s).length||customValues(s).length?`<div class="kid-rewards">${dailyRewards(s).map(reward=>{
         const n=left(s,c,reward)
         return `<div class="kid-reward" aria-label="${esc(reward.name)}: ${n} übrig">${attrIcon(reward,40)}<div><div class="reward-count">× ${n}</div><span>${esc(reward.name)}</span></div></div>`
@@ -127,7 +139,7 @@ function kidView(s,ui){
       ${s.tasks.map(t=>`<div class="kid-task" title="${esc(t.name)}">
         ${item(t.icon)}
         <div class="kid-taskname">${esc(t.name)}</div>
-        <div class="kid-prizes">${t.xp?`<span aria-label="${t.xp} Erfahrungspunkte">${star}+${t.xp}</span>`:''}${t.minutes?`<span aria-label="${t.minutes} Bonusminuten">${i('Clock3',15)}+${t.minutes}′</span>`:''}</div>
+        <div class="kid-prizes">${t.xp?`<span aria-label="${t.xp} Erfahrungspunkte">${star}+${t.xp}</span>`:''}${t.minutes?`<span aria-label="${t.minutes} Bonusminuten">${i('Clock3',15)}+${t.minutes}′</span>`:''}${t.coins?`<span class="coin-benefit" aria-label="${t.coins} Münzen">${coin}+${t.coins}</span>`:''}</div>
       </div>`).join('')}
     </div></div>`:''}</section>`
 }
@@ -147,7 +159,7 @@ function log(s,ui){
       const c=s.children.find(c=>c.id===e.child)
       const title=day(e.time)!==last?'<h3 class="logday">'+dateText(e.time)+'</h3>':''
       last=day(e.time)
-      return title+row(e.type==='task'?item(e.icon):i(e.type==='gift'?'Gift':e.type==='alarm'?'AlarmClock':'Gamepad2',26),
+      return title+row(['task','purchase'].includes(e.type)?item(e.icon):['allowance','coin'].includes(e.type)?coin:i(e.type==='gift'?'Gift':e.type==='alarm'?'AlarmClock':'Gamepad2',26),
       esc(e.title)+'<small>'+esc(c?.name||e.name)+' · '+new Date(e.time).toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit'})+' Uhr '+(e.detail?' · '+esc(e.detail):'')+'</small>',
       c&&reversible(s,c)===e?btn('undo:'+e.id,i('Undo2',18),'circle','Rückgängig'):'')
     }).join('')}
@@ -178,6 +190,10 @@ function settings(s){
     }).join('')}
     </section>
     <div class="stack">
+    <section class="panel"><div class="panelhead"><h2>Belohnungsladen</h2>${add('product','Artikel')}</div>
+    <p>Preise in virtuellen Münzen für echte Belohnungen. Einkäufe werden von Eltern bestätigt.</p>
+    ${s.shop.map(p=>row(item(p.icon),esc(p.name)+'<small>'+p.price+' Münzen</small>',edit('product:'+p.id,p.name+' bearbeiten'))).join('')||'<p>Noch keine Artikel.</p>'}
+    </section>
     <section class="panel"><h2>Lokale Daten</h2>
     <p>Alles bleibt in diesem Browser. Sichere deinen Stand vor einem Gerätewechsel oder dem Löschen von Websitedaten.</p>
     <div class="actions">${btn('export',i('Download',18)+'Sichern','soft')}${btn('import',i('Upload',18)+'Einlesen','soft')}</div>
@@ -229,9 +245,22 @@ export function formView(s,action,key,arg){
     case 'task':{
       const t=s.tasks.find(t=>t.id===key)
       return modal(t?'Aufgabe bearbeiten':'Neue Aufgabe',nameInput(t?.name)+
-        '<div class="pair">'+num('XP','xp',t?.xp??10,0,9999)+num('Bonusminuten','minutes',t?.minutes??0)+'</div>'+
+        '<div class="pair">'+num('XP','xp',t?.xp??10,0,9999)+num('Bonusminuten','minutes',t?.minutes??0)+num('Bonusmünzen','coins',t?.coins??1,0,9999)+'</div>'+
         '<fieldset><legend>Symbol</legend><div class="choices">'+Array.from({length:9},(_,n)=>radio('icon',n,(t?.icon??0)===n,item(n)+'<span class="sr">Symbol '+(n+1)+'</span>')).join('')+'</div></fieldset>','Speichern',!!t)
     }
+    case 'product':{
+      const p=s.shop.find(p=>p.id===key)
+      return modal(p?'Artikel bearbeiten':'Neuer Artikel',nameInput(p?.name,32)+num('Preis in Münzen','price',p?.price??10,1,999999)+
+        '<fieldset><legend>Symbol</legend><div class="choices">'+Array.from({length:9},(_,n)=>radio('icon',n,(p?.icon??3)===n,item(n)+'<span class="sr">Symbol '+(n+1)+'</span>')).join('')+'</div></fieldset>','Speichern',!!p)
+    }
+    case 'coins':return modal(esc(c.name)+' · Münzen',
+      '<p>Guthaben: '+coinAmount(c.wallet)+' Münzen. Änderungen sind rein virtuell.</p><div class="pair">'+
+      radio('sign',-1,false,i('Minus',17)+'Abziehen')+radio('sign',1,true,i('Plus',17)+'Hinzufügen')+'</div>'+
+      num('Münzen','coins',5,1,999999),'Anwenden')
+    case 'shop':return modal(esc(c.name)+' · Laden',
+      `<div class="shop-balance">${coin}<strong>${coinAmount(c.wallet)}</strong><span>Münzen</span></div>
+      <div class="shop-list">${s.shop.map(p=>`<div class="shop-product">${item(p.icon)}<div><strong>${esc(p.name)}</strong><small>${coin} ${coinAmount(p.price)}</small></div>
+        ${arg==='view'?'<span class="shop-availability">'+(c.wallet>=p.price?i('ListChecks',20):i('Clock3',20))+'</span>':`<button type="button" class="soft" data-do="buy:${c.id}:${p.id}" aria-label="${esc(p.name)} kaufen" ${p.price>c.wallet?'disabled':''}>Kaufen</button>`}</div>`).join('')||'<p>Der Laden ist noch leer.</p>'}</div>`,null)
     case 'adjust':return modal(esc(c.name)+' · Spielzeit',
       '<p>Aktuell '+clock(c.balance)+' von '+rank(s,c).cap+' Minuten. Änderungen gelten bis zur Levelgrenze.</p><div class="pair">'+
       radio('sign',-1,arg==='minus',i('Minus',17)+'Abziehen')+radio('sign',1,arg==='plus',i('Plus',17)+'Hinzufügen')+'</div>'+
@@ -247,12 +276,12 @@ export function formView(s,action,key,arg){
         '<p>Sinkt das Spielzeit-Limit, wird überschüssiges Guthaben gekürzt.</p>','Speichern',n>0&&n===s.levels.length-1)
     }
     case 'attribute':{
-      const a=s.attributes.find(a=>a.id===key),system=a&&['time','recharge'].includes(a.kind)
+      const a=s.attributes.find(a=>a.id===key),system=a&&isSystem(a)
       const kind=a?.kind||'daily',type=attributeTypes[kind]
       const kindLabels={daily:'Tageskontingent (einlösbar)',value:'Freier Zahlenwert'}
       return modal(a?'Basiswert bearbeiten':'Neues Attribut',
         (system?'<h3>'+esc(a.name)+'</h3>':nameInput(a?.name,32))+
-        (a?'<p>'+esc(type.label)+(kind==='time'?' · Maximales Zeitguthaben des Timers.':kind==='recharge'?' · Minuten Pause je 1 Minute Spielzeit. Kleinere Werte laden schneller.':kind==='daily'?' · Wird täglich um Mitternacht aufgefüllt.':' · Wird in der Übersicht angezeigt.')+'</p>':
+        (a?'<p>'+esc(type.label)+(kind==='time'?' · Maximales Zeitguthaben des Timers.':kind==='recharge'?' · Minuten Pause je 1 Minute Spielzeit. Kleinere Werte laden schneller.':kind==='currency'?' · Tägliche Gutschrift auf das Münzkonto. Nicht ausgegebene Münzen bleiben erhalten.':kind==='daily'?' · Wird täglich um Mitternacht aufgefüllt.':' · Wird in der Übersicht angezeigt.')+'</p>':
         '<label>Attributtyp<select name="kind">'+Object.entries(kindLabels).map(([v,label])=>`<option value="${v}">${label}</option>`).join('')+'</select></label><p data-kind-help>Jeden Tag verfügbar und im Elternbereich einlösbar.</p>')+
         num('Basiswert'+(attrUnit(a||{kind})?' ('+esc(attrUnit(a||{kind}))+')':''),'base',a?.base??1,type.min,type.max)+
         (!a||kind==='value'?'<label data-unit-field '+(kind==='value'?'':'hidden')+'>Einheit (optional)<input name="unit" maxlength="16" value="'+esc(a?.unit||'')+'" placeholder="z. B. Sterne"></label>':'')+

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fresh,settle,rank,changeTime,grant,redeem,undo,verify,left,MIN,TIME,RECHARGE,migrate,valuesAt,attributeIssues,dailyRewards} from '../model.mjs'
+import {fresh,settle,rank,changeTime,grant,redeem,undo,verify,left,MIN,TIME,RECHARGE,migrate,valuesAt,attributeIssues,dailyRewards,CURRENCY,calendarDay,purchase,adjustCoins,changeCoins,MAX_WALLET} from '../model.mjs'
 import {content,clock,formView} from '../views.mjs'
 
 const start=new Date(2026,1,1,10).getTime()
@@ -171,10 +171,14 @@ test('old saves migrate exact limits, XP, reward IDs, timer and history',()=>{
    levels:s.levels.map((l,i)=>({xp:l.xp,cap:i===2?50:60+i*15})),
    rewards:[{id:r.id,name:r.name,limits:[1,0,3,2,2,4,0,1,1,9]}]}
  delete legacy.attributes
+ delete legacy.shop
+ legacy.children=legacy.children.map(({wallet,coinDay,...child})=>child)
+ legacy.tasks=legacy.tasks.map(({coins,...task})=>task)
+ legacy.history=legacy.history.map(({coins,...event})=>event)
  assert.ok(verify(legacy))
- const restored=migrate(JSON.parse(JSON.stringify(legacy)))
+ const restored=migrate(JSON.parse(JSON.stringify(legacy)),start)
  assert.ok(verify(restored))
- assert.deepEqual(restored.children,legacy.children)
+ assert.deepEqual(restored.children.map(({wallet,coinDay,...child})=>child),legacy.children)
  assert.deepEqual(restored.history,legacy.history)
  assert.equal(dailyRewards(restored)[0].id,r.id)
  legacy.levels.forEach((l,i)=>{
@@ -219,4 +223,84 @@ test('level changes recharge fraction proportionally, and shrinking cap does not
  assert.equal(c.carry,MIN)
  settle(s,c,start+5*MIN)
  assert.equal(c.balance,21*MIN)
+})
+
+
+test('coins are per child, can be earned, purchased and undone',()=>{
+ const [s,c,d]=setup()
+ assert.equal(c.wallet,3)
+ assert.equal(purchase(s,c,s.shop[0],start),undefined)
+ const task=grant(s,c,s.tasks[0],start)
+ assert.equal(task.coins,2)
+ assert.equal(c.wallet,5)
+ assert.equal(d.wallet,3)
+ const order=purchase(s,c,s.shop[0],start)
+ assert.equal(order.coins,-5)
+ assert.equal(c.wallet,0)
+ assert.equal(purchase(s,c,s.shop[0],start),undefined)
+ assert.equal(undo(s,c,task,start),false)
+ assert.ok(undo(s,c,order,start))
+ assert.equal(c.wallet,5)
+ assert.ok(undo(s,c,task,start))
+ assert.equal(c.wallet,3)
+ assert.equal(c.xp,0)
+ const change=adjustCoins(s,c,-10,start)
+ assert.equal(change.coins,-3)
+ assert.ok(undo(s,c,change,start))
+ assert.equal(c.wallet,3)
+ assert.ok(verify(s))
+})
+
+test('daily coins accumulate once per local calendar day at effective level rate',()=>{
+ const [s,c,d]=setup()
+ c.xp=100
+ assert.equal(rank(s,c).allowance,4)
+ const next=new Date(2026,1,2,2).getTime()
+ settle(s,c,next)
+ assert.equal(c.wallet,7)
+ assert.equal(d.wallet,3)
+ assert.equal(s.history[0].type,'allowance')
+ settle(s,c,next+MIN)
+ assert.equal(c.wallet,7)
+ settle(s,c,new Date(2026,1,4,10).getTime())
+ assert.equal(c.wallet,15)
+ settle(s,c,next)
+ assert.equal(c.wallet,15)
+ assert.ok(verify(s))
+})
+
+test('v2 migration preserves prior attributes, bonuses, profiles and records',()=>{
+ const [s,c]=setup()
+ c.xp=250
+ const old={...s,version:2,attributes:s.attributes.filter(a=>a.id!==CURRENCY),levels:s.levels.map(l=>{const {[CURRENCY]:coin,...mods}=l.mods;return {...l,mods}}),
+   children:s.children.map(({wallet,coinDay,...child})=>child),tasks:s.tasks.map(({coins,...task})=>task)}
+ delete old.shop
+ assert.ok(verify(old))
+ const migrated=migrate(old,start)
+ assert.ok(verify(migrated))
+ assert.equal(migrated.children[0].xp,250)
+ assert.equal(migrated.children[0].balance,c.balance)
+ assert.equal(rank(migrated,migrated.children[0]).factor,4)
+ assert.equal(migrated.children[0].wallet,5)
+ assert.equal(migrated.children[0].coinDay,calendarDay(start))
+ assert.equal(migrate(migrated,start),migrated)
+ assert.equal(migrated.shop.length,2)
+})
+
+test('wallet and price validation reject invalid data and clamp exact credited coins',()=>{
+ const [s,c]=setup()
+ c.wallet=MAX_WALLET-1
+ const event=grant(s,c,s.tasks[0],start)
+ assert.equal(event.coins,1)
+ assert.equal(c.wallet,MAX_WALLET)
+ assert.ok(undo(s,c,event,start))
+ assert.equal(c.wallet,MAX_WALLET-1)
+ s.shop[0].price=0
+ assert.equal(verify(s),false)
+ s.shop[0].price=5
+ c.wallet=-1
+ assert.equal(verify(s),false)
+ c.wallet=0
+ assert.equal(changeCoins(c,-20),0)
+ assert.ok(verify(s))
 })
