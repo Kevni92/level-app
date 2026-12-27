@@ -17,13 +17,22 @@ async function smoke(browser){
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
     assert.equal(await page.evaluate(()=>Array.from(document.images).filter(el=>!el.naturalWidth).length),0)
   }
+  const firstRing=page.locator('.selected [data-ring="0"]')
+  const singleWidth=(await firstRing.boundingBox()).width
+  assert.equal(await firstRing.getAttribute('data-flow'),'charging')
+  assert.equal(await page.locator('.selected .scene .level').count(),0)
+  await page.locator('.selected .scene [data-wallet]').filter({hasText:/^30$/}).waitFor()
   await click('Für Lina abschließen – Arbeitsblatt')
   await page.getByText('20 / 100 XP',{exact:true}).waitFor()
   await page.getByText('35:00',{exact:true}).waitFor()
   await click('Timer starten')
+  assert.equal(await firstRing.getAttribute('data-flow'),'draining')
+  assert.equal(await firstRing.evaluate(el=>getComputedStyle(el).animationName),'stamina-spend')
   await page.locator('[data-clock]').filter({hasText:/34:5[4-9]/}).waitFor()
   await page.locator('.selected [data-energy]').evaluate(el=>{if(Number(el.getAttribute('aria-valuenow'))>=2100)throw Error('Ausdauer sinkt nicht')})
   await click('Pause')
+  assert.equal(await firstRing.getAttribute('data-flow'),'charging')
+  assert.equal(await firstRing.evaluate(el=>getComputedStyle(el).animationName),'stamina-breathe')
   await click('Spielzeit hinzufügen für Lina')
   await click('Anwenden')
   await click('Einlösen')
@@ -121,6 +130,10 @@ async function smoke(browser){
   await page.locator('#modal').getByText('2 Punkte → 5 Punkte',{exact:true}).waitFor()
   await click('Weiter')
   await page.getByText('max. 150 Min.',{exact:true}).waitFor()
+  assert.equal((await firstRing.boundingBox()).width,singleWidth)
+  const ringSizes=await page.locator('.selected .stamina-dial [data-ring]').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().width))
+  assert.equal(ringSizes.length,3)
+  assert.ok(ringSizes[0]<ringSizes[1]&&ringSizes[1]<ringSizes[2])
   await page.getByText('5 Punkte',{exact:true}).waitFor()
   await page.context().setOffline(true)
   await page.reload()
@@ -143,7 +156,41 @@ async function smoke(browser){
   await page.screenshot({path:'layouts/empty-stamina.png',fullPage:false})
   assert.deepEqual(errors,[])
 }
+async function fourRings(browser){
+  const page=await browser.newPage({viewport:{width:320,height:850}})
+  await page.goto(url)
+  await page.getByText('Familienübersicht').waitFor()
+  await page.evaluate(async()=>{
+    const {fresh,TIME,MIN}=await import('/model.mjs')
+    const s=fresh(Date.now())
+    s.attributes.find(a=>a.id===TIME).base=240
+    s.children[0].balance=195*MIN
+    s.children[0].xp=240
+    s.children[0].wallet=9999
+    s.settings.theme='dark'
+    localStorage.setItem('levelbande.v4',JSON.stringify(s))
+  })
+  await page.reload()
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:850})
+    const board=page.locator('.selected .stamina-board')
+    const rings=board.locator('.stamina-dial [data-ring]')
+    assert.equal(await rings.count(),4)
+    assert.equal(await rings.nth(3).getAttribute('data-flow'),'charging')
+    const size=await rings.evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().width))
+    assert.ok(size.every((x,n)=>n===0||x>size[n-1]))
+    assert.ok(await board.evaluate(el=>el.scrollWidth<=el.clientWidth))
+    await page.screenshot({path:'layouts/four-rings-'+width+'.png',fullPage:true})
+  }
+  await page.setViewportSize({width:320,height:850})
+  await page.getByRole('button',{name:'Kinderansicht',exact:true}).click()
+  assert.equal(await page.locator('.kid-scene .scene-wallet [data-wallet]').count(),1)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  assert.equal(await page.locator('.kid-game [data-flow="charging"][data-ring]').evaluate(el=>getComputedStyle(el).animationName),'none')
+  await page.screenshot({path:'layouts/four-rings-kids-320.png',fullPage:true})
+  await page.close()
+}
 ;(async()=>{
  const b=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),headless:true,args:['--no-sandbox']})
- try{await smoke(b)}finally{await b.close()}
+ try{await smoke(b);await fourRings(b)}finally{await b.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

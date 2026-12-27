@@ -658,17 +658,31 @@ button:focus-visible,input:focus-visible,select:focus-visible,label:has(input[ty
   [data-theme=dark] .primary:hover{background:#8bb276}
 }
 
-/* Resource containers: original faceted hearts, nested hour rings and gemstones. */
-.heart-gem{--heart-shape:polygon(50% 13%,35% 2%,20% 1%,7% 13%,1% 29%,4% 45%,16% 61%,50% 99%,84% 61%,96% 45%,99% 29%,93% 13%,80% 1%,65% 2%);display:inline-block;position:relative;flex:none;width:24px;aspect-ratio:1.04;background:#8b5636;clip-path:var(--heart-shape);vertical-align:middle}
-.heart-core{position:absolute;inset:2px;clip-path:var(--heart-shape);background:#d9cdb2}
-.heart-liquid{position:absolute;inset:0;background:linear-gradient(130deg,#ff9d86 0%,#ed5950 36%,#b82f3b 80%);clip-path:inset(calc(100% - var(--heart-fill)) 0 0 0)}
-.heart-rack{display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:100%;margin-top:7px}
-.earned-hearts{display:flex;gap:4px;flex-wrap:wrap;align-items:center;max-width:176px}
-.earned-hearts .heart-gem{width:19px}
-.growing-heart{display:flex;align-items:center;gap:6px}
-.active-heart{width:58px;background:#a77c43;filter:drop-shadow(0 3px 4px #20362760)}
-.active-heart .heart-core{inset:4px;background:#f3e5c4}
-.active-heart .heart-liquid{background:linear-gradient(130deg,#ffab86,#e25249 42%,#b22638);border-top:1px solid #fff3cc}
+/* Original curved glass hearts, nested hour rings and gemstones. */
+.heart-gem{
+  --heart-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 96'%3E%3Cpath fill='black' d='M50 94C44 90 2 65 2 31C2 4 33 -7 50 16C67 -7 98 4 98 31C98 65 56 90 50 94Z'/%3E%3C/svg%3E");
+  display:inline-block;position:relative;flex:none;width:24px;aspect-ratio:100/96;vertical-align:middle;
+  mask:var(--heart-mask) center/100% 100% no-repeat;background:linear-gradient(145deg,#fff1b1 4%,#d89b49 27%,#9a552b 53%,#ffd17f 77%,#8d4a2d 98%);
+}
+.heart-core{
+  position:absolute;inset:9%;mask:var(--heart-mask) center/100% 100% no-repeat;
+  background:radial-gradient(ellipse at 29% 21%,#c16d7680,transparent 52%),linear-gradient(155deg,#6e343e,#492934 65%,#693944);
+}
+.heart-liquid{
+  position:absolute;inset:0;clip-path:inset(calc(100% - var(--heart-fill)) 0 0 0);
+  background:radial-gradient(ellipse at 27% 28%,#ffb3a4b0,transparent 39%),linear-gradient(140deg,#fa837d,#e34454 43%,#a31f36 90%);
+  box-shadow:inset 0 0 5px #faab8b88;
+}
+.active-heart .heart-core:after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 32% 21% at 29% 23%,#ffd3b643,transparent 100%),linear-gradient(155deg,#fff0cf1a,transparent 45%,#d65d6833 86%);
+}
+.heart-rack{display:flex;flex-direction:column;align-items:flex-start;gap:7px;max-width:100%;margin-top:8px}
+.earned-hearts{display:flex;gap:4px;flex-wrap:wrap;align-items:center;max-width:176px;filter:drop-shadow(0 1px 1px #32191c88)}
+.earned-hearts .heart-gem{width:20px}
+.growing-heart{display:flex;align-items:center;gap:6px;filter:drop-shadow(0 3px 4px #291b27a0)}
+.active-heart{width:78px}
+.active-heart .heart-core{inset:7%}
 .scene .xp-numeric{margin-top:5px;width:auto}
 .scene .xp-numeric strong{font-size:12px}
 .level-heart{width:26px}
@@ -677,26 +691,75 @@ button:focus-visible,input:focus-visible,select:focus-visible,label:has(input[ty
 .level-up-hearts .heart-gem{width:28px}
 .scene .hero .hero-sprite{width:100%;height:100%;object-fit:contain;object-position:center bottom}
 .hero:after{width:58%;left:21%}
-.scene .hero{width:43%;height:95%;bottom:3%;right:5%}
-.scene{height:clamp(236px,21vw,268px)}
-.scene .identity{top:9%;max-width:52%}
+.scene .hero{width:49%;height:92%;bottom:3%;right:2%}
+.scene{height:clamp(245px,22vw,280px)}
+.scene .identity{top:7%;max-width:49%;z-index:1}
+.scene .more{z-index:2}
+.scene .pet-nametag{bottom:0;font-size:12px;padding:3px 7px;max-width:96%}
 .kid-scene .scene{height:clamp(254px,37vw,340px)!important}
-.kid-scene .hero{height:93%;width:48%;right:3%;bottom:3%}
-.kid-scene .pet-nametag{bottom:0}
-.kid-scene .active-heart{width:68px}
+.kid-scene .hero{height:94%;width:51%;right:1%;bottom:3%}
+.kid-scene .active-heart{width:90px}
 .avatar{overflow:hidden}
 .avatar .hero-sprite{object-fit:cover;object-position:50% 5%;width:100%;height:160%;align-self:flex-start;transform:scale(1.3);transform-origin:top center}
-.scene .pet-caption{margin-top:5px;font-size:12px;max-width:100%}
-.stamina-dial{--diameter:clamp(124px,16vw,162px);--ring-step:11px;width:var(--diameter);height:var(--diameter);background:none;box-shadow:none;border:0}
+.scene-wallet{
+  display:inline-flex;align-items:center;gap:6px;margin-top:8px;max-width:100%;min-height:31px;
+  padding:4px 9px;border-radius:10px;background:#182e24db;color:#fff4d7;border:1px solid #d5e7a05c;
+  box-shadow:0 2px 6px #14271e38;text-shadow:0 1px 1px #0007;
+}
+.scene-wallet .gem{width:17px;height:22px;filter:drop-shadow(0 1px 1px #071a15)}
+.scene-wallet strong{font-weight:800;font-size:18px;line-height:1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0}
+.scene-wallet svg{color:#d2e6ad}
+button.scene-wallet{min-height:44px}
+.kid-scene .scene-wallet strong{font-size:21px}
+.kid-rewards{grid-column:1/-1}
+.stamina-board,.kid-game .stamina-board{
+  --core-size:108px;--ring-step:11px;--ring-width:8px;
+  grid-template-columns:max-content minmax(0,1fr);justify-content:center;gap:16px;min-height:0;
+  padding:13px;
+}
+.stamina-dial,.kid-game .stamina-dial{
+  --diameter:calc(var(--core-size) + (var(--rings) - 1) * var(--ring-step) * 2);
+  width:var(--diameter);height:var(--diameter);margin:0;background:none;box-shadow:none;border:0;
+  filter:drop-shadow(0 1px 5px #10281c77);
+}
 .stamina-dial:before,.stamina-dial:after{display:none}
-.stamina-ring{position:absolute;inset:calc((var(--ring-count) - 1 - var(--ring-index)) * var(--ring-step));border-radius:50%;background:conic-gradient(var(--ring-color) 0 var(--fill),#52735a var(--fill) var(--capacity),#1a3028b3 var(--capacity) 100%);mask:radial-gradient(farthest-side,transparent calc(100% - 9px),#000 calc(100% - 8px));box-shadow:inset 0 0 0 1px #b4c49a}
-.stamina-center{inset:calc((var(--rings) - 1) * var(--ring-step) + 10px);box-shadow:none;border:1px solid #80936780;background:#182d23d9}
-.stamina-center strong{font-size:clamp(18px,4.2vw,27px)}
-.stamina-board .stamina-center span{font-size:10px}
-.kid-game .stamina-dial{--diameter:clamp(140px,30vw,166px)}
-.kid-game .stamina-center{inset:calc((var(--rings) - 1) * var(--ring-step) + 10px)}
-.kid-game .stamina-center strong{font-size:clamp(21px,5.4vw,31px)}
-.kid-game .stamina-center span{font-size:12px}
+.stamina-ring{
+  position:absolute;inset:calc((var(--ring-count) - 1 - var(--ring-index)) * var(--ring-step));border-radius:50%;
+  background:conic-gradient(var(--ring-color) 0 var(--fill),#46634d var(--fill) var(--capacity),#1a3028b3 var(--capacity) 100%);
+  mask:radial-gradient(farthest-side,transparent calc(100% - var(--ring-width)),#000 calc(100% - var(--ring-width) + 1px));
+  box-shadow:inset 0 0 0 1px #c4d5a77d;
+}
+.stamina-center,.kid-game .stamina-center{
+  inset:calc((var(--rings) - 1) * var(--ring-step) + var(--ring-width) + 1px);
+  border:0;background:radial-gradient(circle,#30483aef,#172c22e8);box-shadow:none;
+}
+.stamina-center strong,.kid-game .stamina-center strong{
+  font-size:clamp(19px,5.6vw,25px);letter-spacing:-.055em;line-height:1;font-weight:800;
+}
+.stamina-board .stamina-center strong{color:#fff5d5}
+.stamina-board[data-empty=true] .stamina-center strong{color:#ffb19a}
+.stamina-readout{gap:4px}
+.stamina-board[data-flow=charging] .stamina-status{color:#c3e99b}
+.stamina-board[data-flow=draining] .stamina-status{color:#ffd098}
+.stamina-ring[data-flow=charging]{animation:stamina-breathe 1.65s ease-in-out infinite}
+.stamina-ring[data-flow=draining]{animation:stamina-spend 1.15s ease-in-out infinite}
+.stamina-ring[data-flow=charging]:after,.stamina-ring[data-flow=draining]:after{
+  content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:conic-gradient(from var(--tip),#f6ffccdd 0deg,transparent 23deg 339deg,#e1fbc588 353deg,#f6ffccdd 360deg);
+  animation:stamina-charge-tip 1.65s ease-in-out infinite;
+}
+.stamina-ring[data-flow=draining]:after{
+  background:conic-gradient(from var(--tip),#ffdb9fe6 0deg,transparent 14deg 320deg,#ffb77877 345deg,#ffdb9fe6 360deg);
+  animation:stamina-drain-tip 1.15s linear infinite;
+}
+@keyframes stamina-breathe{0%,100%{filter:brightness(.91)}50%{filter:brightness(1.32)}}
+@keyframes stamina-spend{0%,100%{filter:brightness(1)}50%{filter:brightness(1.12) saturate(.8)}}
+@keyframes stamina-charge-tip{0%,100%{opacity:.3;transform:rotate(-5deg)}50%{opacity:1;transform:rotate(8deg)}}
+@keyframes stamina-drain-tip{0%{opacity:.9;transform:rotate(0)}100%{opacity:.15;transform:rotate(-25deg)}}
+@media(min-width:761px){
+  .kid-game .stamina-board{--core-size:124px;--ring-step:12px;--ring-width:9px;justify-content:center;grid-template-columns:max-content minmax(0,190px);gap:22px}
+  .kid-game .stamina-center strong{font-size:28px}
+}
 .extra-rings{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px;border-top:1px solid #c1dba02b;padding-top:7px}
 .extra-ring{position:relative;inset:auto;width:22px;height:22px;mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))}
 .fragment-progress{display:flex;align-items:center;gap:5px}
@@ -736,9 +799,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,label:has(input[ty
 .benefits .gem{width:13px;height:17px}
 .kid-prizes{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .kid-prizes>.heart-reward,.kid-prizes>.time-reward,.kid-prizes>.fragment-reward,.kid-prizes>.gem-set{display:inline-flex;align-items:center;justify-content:center;background:var(--surface-alt);padding:4px;border-radius:7px;color:var(--ink);gap:3px}
-.kid-prizes .heart-gem{width:19px;padding:0;background:#8b5636;border-radius:0}
-.kid-prizes .heart-core{padding:0;background:#d9cdb2;border-radius:0}
-.kid-prizes .heart-liquid{padding:0;background:linear-gradient(130deg,#ff9d86,#ed5950 36%,#b82f3b);border-radius:0}
+.kid-prizes .heart-gem{display:inline-block;width:19px;padding:0;border-radius:0;background:linear-gradient(145deg,#fff1b1,#d89b49 35%,#9a552b 65%,#ffd17f)}
+.kid-prizes .heart-core{display:block;padding:0;border-radius:0;background:linear-gradient(155deg,#6e343e,#492934 65%,#693944)}
+.kid-prizes .heart-liquid{display:block;padding:0;border-radius:0;background:linear-gradient(140deg,#fa837d,#e34454 43%,#a31f36 90%)}
 .kid-prizes .mini-stamina{width:19px;height:19px;padding:0;background:conic-gradient(#83ba59 0 var(--fill),#91a18c var(--fill) 100%);border-radius:50%}
 .kid-prizes .gem-pair,.kid-prizes .gem-empty{padding:0;background:none;color:var(--ink);gap:1px}
 .kid-prizes .gem{width:13px;height:17px;padding:0;background:#404f37;border-radius:0}
@@ -747,25 +810,28 @@ button:focus-visible,input:focus-visible,select:focus-visible,label:has(input[ty
 .kid-prizes .gem-set{gap:3px}
 .choice:has(.hero-sprite) .hero-sprite{height:112px}
 @media(max-width:760px){
-  .scene{height:clamp(232px,62vw,270px)}
-  .kid-scene .scene{height:clamp(247px,70vw,300px)!important}
-  .scene .identity{top:8%;max-width:50%}
-  .heart-rack{gap:5px}
+  .scene{height:clamp(245px,64vw,280px)}
+  .kid-scene .scene{height:clamp(245px,70vw,300px)!important}
+  .scene .identity{top:7%;max-width:49%}
+  .heart-rack{gap:6px}
   .earned-hearts{gap:3px}
-  .earned-hearts .heart-gem{width:17px}
-  .active-heart{width:51px}
-  .kid-scene .active-heart{width:64px}
-  .stamina-dial{--diameter:clamp(116px,35vw,145px);--ring-step:10px}
-  .kid-game .stamina-dial{--diameter:clamp(135px,41vw,160px)}
-  .kid-game .stamina-center strong{font-size:clamp(19px,5.7vw,27px)}
+  .earned-hearts .heart-gem{width:19px}
+  .active-heart{width:72px}
+  .kid-scene .active-heart{width:83px}
+  .stamina-board,.kid-game .stamina-board{--core-size:100px;--ring-step:10px;--ring-width:7px;gap:10px;padding:12px}
+  .stamina-center strong,.kid-game .stamina-center strong{font-size:23px}
 }
 @media(max-width:355px){
-  .kid-game .stamina-dial{--diameter:127px;--ring-step:9px}
-  .kid-game .stamina-center strong{font-size:20px}
-  .kid-wallet .wallet-gems .gem{width:22px;height:28px}
+  .stamina-board,.kid-game .stamina-board{--core-size:86px;--ring-step:8px;--ring-width:6px;gap:8px;padding:9px}
+  .stamina-center strong,.kid-game .stamina-center strong{font-size:19px}
+  .stamina-status,.kid-game .stamina-status{font-size:15px;overflow-wrap:anywhere}
+  .stamina-kicker,.stamina-cap{font-size:12px}
+  .stamina-kicker svg{width:16px}
+  .stamina-readout .regen-rate{font-size:10px}
   .earned-hearts{gap:2px}
   .earned-hearts .heart-gem{width:16px}
   .kid-prizes .gem{width:12px;height:15px}
+  .scene .identity .name h2.long{font-size:18px}
 }
 .ruby-legend{margin-bottom:10px;font-size:13px;color:var(--secondary)}
 .ruby-legend summary{cursor:pointer;padding:7px 0}
@@ -774,3 +840,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,label:has(input[ty
 .ruby-legend-grid b{color:var(--ink)}
 .ruby-legend-grid small{font-size:11px}
 .ruby-legend-grid .gem{width:17px;height:21px}
+.white{container-type:inline-size}
+@container(max-width:310px){
+  .stamina-board{--core-size:86px;--ring-step:8px;--ring-width:6px;gap:8px;padding:9px}
+  .stamina-center strong{font-size:19px}
+  .stamina-status{font-size:15px;overflow-wrap:anywhere}
+  .stamina-kicker,.stamina-cap{font-size:12px}
+  .stamina-kicker svg{width:16px}
+}

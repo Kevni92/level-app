@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fresh,settle,rank,changeTime,grant,redeem,undo,verify,left,MIN,TIME,RECHARGE,migrate,valuesAt,attributeIssues,dailyRewards,CURRENCY,calendarDay,purchase,adjustCoins,changeCoins,MAX_WALLET,rubyParts,heartParts,staminaRings} from '../model.mjs'
-import {content,clock,formView,hearts,staminaStatus} from '../views.mjs'
+import {content,clock,formView,hearts,staminaStatus,staminaFlow} from '../views.mjs'
 
 const start=new Date(2026,1,1,10).getTime()
 const setup=()=>{const s=fresh(start);return [s,...s.children]}
@@ -374,4 +374,17 @@ test('four optional stamina fragments grant one permanent hour, credit it, and u
  assert.equal(c.balance,30*MIN)
  assert.equal(c.staminaPieces,3)
  assert.ok(verify(s))
+})
+
+
+test('the active ring charges from inside out and drains from outside in',()=>{
+  const flows=(cap,minutes,running=false)=>staminaFlow(staminaRings(cap,minutes*MIN),running)
+  assert.deepEqual(flows(240,0),{index:0,mode:'charging'})
+  assert.deepEqual(flows(240,60),{index:1,mode:'charging'})
+  assert.deepEqual(flows(240,135),{index:2,mode:'charging'})
+  assert.deepEqual(flows(240,135,true),{index:2,mode:'draining'})
+  assert.deepEqual(flows(240,120,true),{index:1,mode:'draining'})
+  assert.deepEqual(flows(240,240),{index:-1,mode:'idle'})
+  assert.deepEqual(flows(150,150,true),{index:2,mode:'draining'})
+  assert.deepEqual(flows(150,150),{index:-1,mode:'idle'})
 })

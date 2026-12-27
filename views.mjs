@@ -63,15 +63,20 @@ function timeReward(minutes){
 function fragmentReward(pieces){
   return `<span class="fragment-reward" aria-label="${pieces} Ausdauerfragmente">${smallStamina((pieces%PIECES_PER_RING||PIECES_PER_RING)/PIECES_PER_RING)}<small>♦${pieces}</small></span>`
 }
+function sceneWallet(c,kids){
+  const balance=coin+'<strong data-wallet>'+coinAmount(c.wallet)+'</strong>'
+  return kids?btn('shop:'+c.id,balance+i('ChevronRight',13),'scene-wallet','Laden für '+c.name):
+    '<div class="scene-wallet" aria-label="'+esc(c.name)+': '+coinAmount(c.wallet)+' Rubine">'+balance+'</div>'
+}
 function scene(s,c,childView=false) {
   const r=rank(s,c)
   return `<div class="scene p${c.hero}">
-    <div class="identity"><div class="name"><h2 class="${c.name.length>9?'long':''}">${esc(c.name)}</h2><span class="level">Level ${r.number}</span></div>
+    <div class="identity"><div class="name"><h2 class="${c.name.length>9?'long':''}">${esc(c.name)}</h2></div>
+      ${sceneWallet(c,childView)}
       ${hearts(r)}
       ${childView?'':`<div class="xp xp-numeric"><strong>${c.xp} ${r.next?'/ '+r.next+' XP':'XP · Max.'}</strong></div>`}
-      ${childView?'':`<div class="pet-caption">${esc(heroName(c))}</div>`}
     </div>
-    <button class="hero" data-do="evolution:${c.id}" aria-label="Entwicklung von ${esc(heroName(c))}">${heroSprite(c.hero,r.stage)}${childView?`<span class="pet-nametag"><span>${esc(heroName(c))}</span> ${i('ChevronRight',15)}</span>`:''}</button>
+    <button class="hero" data-do="evolution:${c.id}" aria-label="Entwicklung von ${esc(heroName(c))}">${heroSprite(c.hero,r.stage)}<span class="pet-nametag"><span>${esc(heroName(c))}</span> ${i('ChevronRight',12)}</span></button>
     ${childView?'':btn('profile:'+c.id,i('Ellipsis',21),'more','Profil von '+c.name+' bearbeiten')}
     </div>`
 }
@@ -94,31 +99,36 @@ export function hint(s,c) {
 export function staminaStatus(c,cap){
   return c.running?'Spielt':!c.balance?'Leer':c.balance>=cap?'Voll':'Regeneriert'
 }
-function staminaRing(r,n,count,extra=false){
-  return `<span class="stamina-ring ${extra?'extra-ring':''}" data-ring="${n}" style="--fill:${r.fill*100}%;--capacity:${r.capacity*100}%;--ring-index:${n};--ring-count:${count}" aria-hidden="true"></span>`
+// Highlight exactly the ring currently charging or draining; full resting meters are still.
+export function staminaFlow(rings,running){
+  const index=running?rings.findLastIndex(r=>r.fill>0):rings.findIndex(r=>r.fill<r.capacity)
+  return {index,mode:index<0?'idle':running?'draining':'charging'}
+}
+function staminaRing(r,n,count,flow,extra=false){
+  return `<span class="stamina-ring ${extra?'extra-ring':''}" data-ring="${n}" data-flow="${n===flow.index?flow.mode:'idle'}" style="--fill:${r.fill*100}%;--capacity:${r.capacity*100}%;--tip:${r.fill*360}deg;--ring-index:${n};--ring-count:${count}" aria-hidden="true"></span>`
 }
 function stamina(s,c){
-  const r=rank(s,c),cap=r.cap*MIN,pct=c.balance/cap*100,rings=staminaRings(r.cap,c.balance),shown=Math.min(3,rings.length),fragments=c.staminaPieces%PIECES_PER_RING
-  return `<div class="stamina-board ${c.running?'playing':''}" data-stamina data-empty="${!c.balance}" data-low="${pct<15}">
+  const r=rank(s,c),cap=r.cap*MIN,pct=c.balance/cap*100,rings=staminaRings(r.cap,c.balance),shown=Math.min(4,rings.length),fragments=c.staminaPieces%PIECES_PER_RING,flow=staminaFlow(rings,c.running)
+  return `<div class="stamina-board ${c.running?'playing':''}" data-stamina data-empty="${!c.balance}" data-low="${pct<15}" data-flow="${flow.mode}">
     <div class="stamina-dial" data-energy style="--rings:${shown}" role="progressbar" aria-label="Ausdauer" aria-valuemin="0" aria-valuemax="${r.cap*60}" aria-valuenow="${Math.ceil(c.balance/1000)}">
-      ${rings.slice(0,shown).map((ring,n)=>staminaRing(ring,n,shown)).join('')}
-      <div class="stamina-center"><span>Ausdauer</span><strong data-clock>${clock(c.balance)}</strong></div>
+      ${rings.slice(0,shown).map((ring,n)=>staminaRing(ring,n,shown,flow)).join('')}
+      <div class="stamina-center"><strong data-clock>${clock(c.balance)}</strong></div>
     </div>
     <div class="stamina-readout">
       <div class="stamina-kicker">${i('Gamepad2',19)}<span>Spielzeit</span></div>
       <strong class="stamina-status" data-status>${staminaStatus(c,cap)}</strong>
       <span class="stamina-cap">max. ${r.cap} Min.</span>
       <small class="regen-rate">${i('RefreshCw',15)} 1 Min. / ${r.factor} Min.</small>
-      <span class="fragment-progress" title="Vier Ausdauerfragmente ergeben einen zusätzlichen Stundenring" aria-label="${fragments} von 4 Ausdauerfragmenten">${Array.from({length:PIECES_PER_RING,RUBY_DENOMINATIONS},(_,n)=>`<span class="fragment-diamond ${n<fragments?'filled':''}" aria-hidden="true"></span>`).join('')}<small>${fragments}/4</small></span>
+      <span class="fragment-progress" title="Vier Ausdauerfragmente ergeben einen zusätzlichen Stundenring" aria-label="${fragments} von 4 Ausdauerfragmenten">${Array.from({length:PIECES_PER_RING},(_,n)=>`<span class="fragment-diamond ${n<fragments?'filled':''}" aria-hidden="true"></span>`).join('')}<small>${fragments}/4</small></span>
     </div>
-    ${rings.length>shown?`<div class="extra-rings">${rings.slice(shown).map((ring,n)=>staminaRing(ring,n+shown,shown,true)).join('')}</div>`:''}
+    ${rings.length>shown?`<div class="extra-rings">${rings.slice(shown).map((ring,n)=>staminaRing(ring,n+shown,shown,flow,true)).join('')}</div>`:''}
   </div>`
 }
-function wallet(s,c,kids=false){
+function wallet(s,c){
   const r=rank(s,c)
-  return `<div class="wallet ${kids?'kid-wallet':''}">
-    <div class="wallet-value"><div class="wallet-gems">${gems(c.wallet)}<div class="wallet-total"><strong data-wallet>${coinAmount(c.wallet)}</strong><small>Rubine${kids?'':' · '+rubyValue(c.wallet)+' virtuell · +'+r.allowance+' täglich'}</small></div></div></div>
-    <div class="wallet-actions">${kids?'':btn('coins:'+c.id,i('SlidersHorizontal',19),'circle','Rubine ändern für '+c.name)}
+  return `<div class="wallet">
+    <div class="wallet-value"><div class="wallet-gems">${gems(c.wallet)}<small>${rubyValue(c.wallet)} virtuell · +${r.allowance} täglich</small></div></div>
+    <div class="wallet-actions">${btn('coins:'+c.id,i('SlidersHorizontal',19),'circle','Rubine ändern für '+c.name)}
       ${btn('shop:'+c.id,i('Gift',19)+'Laden','soft','Laden für '+c.name)}</div>
   </div>`
 }
@@ -170,7 +180,6 @@ function kidView(s,ui){
         ${stamina(s,c)}
         <div class="kid-timer-status">${i(c.running?'Clock3':'RefreshCw',15)} <span data-hint>${hint(s,c)}</span></div>
       </div>
-      ${wallet(s,c,true)}
       ${dailyRewards(s).length||customValues(s).length?`<div class="kid-rewards">${dailyRewards(s).map(reward=>{
         const n=left(s,c,reward)
         return `<div class="kid-reward" aria-label="${esc(reward.name)}: ${n} übrig">${attrIcon(reward,40)}<div><div class="reward-count">× ${n}</div><span>${esc(reward.name)}</span></div></div>`

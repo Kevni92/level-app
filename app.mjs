@@ -1,5 +1,5 @@
 import {MIN,id,day,profile,fresh,rank,record,settle,changeTime,signedTime,grant,redeem,undo,verify,migrate,valuesAt,attrText,attributeTypes,attributeIssues,rebaseCarry,calendarDay,adjustCoins,purchase,signedCoins,staminaRings} from './model.mjs'
-import {content,header,modal,formView,esc,heroSprite,hint,clock,star,modifierRow,modifierOptions,modifierPreview,hearts,staminaStatus} from './views.mjs'
+import {content,header,modal,formView,esc,heroSprite,hint,clock,star,modifierRow,modifierOptions,modifierPreview,hearts,staminaStatus,staminaFlow} from './views.mjs'
 import {keepAwake,permission,unlockSound,alertUser} from './alerts.mjs'
 import {icon} from './icons.mjs'
 
@@ -126,10 +126,16 @@ function tick(){
     if(hintNode)hintNode.textContent=hint(state,c)
     const meter=el.querySelector('[data-energy]')
     if(meter){
-      const rings=staminaRings(cap/MIN,c.balance)
+      const rings=staminaRings(cap/MIN,c.balance),flow=staminaFlow(rings,c.running)
+      el.querySelector('[data-stamina]').dataset.flow=flow.mode
       for(const node of el.querySelectorAll('[data-ring]')){
         const ring=rings[Number(node.dataset.ring)]
-        if(ring){node.style.setProperty('--fill',ring.fill*100+'%');node.style.setProperty('--capacity',ring.capacity*100+'%')}
+        if(ring){
+          node.style.setProperty('--fill',ring.fill*100+'%')
+          node.style.setProperty('--capacity',ring.capacity*100+'%')
+          node.style.setProperty('--tip',ring.fill*360+'deg')
+          node.dataset.flow=Number(node.dataset.ring)===flow.index?flow.mode:'idle'
+        }
       }
       meter.setAttribute('aria-valuenow',String(Math.ceil(c.balance/1000)))
     }
