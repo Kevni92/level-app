@@ -848,3 +848,7 @@ button.scene-wallet{min-height:44px}
   .stamina-kicker,.stamina-cap{font-size:12px}
   .stamina-kicker svg{width:16px}
 }
+
+.kid-timer-button{width:100%;margin-top:12px;min-height:54px;font-size:19px;border-radius:16px}
+.kid-timer-button svg{fill:currentColor}
+.kid-playground.running .kid-timer-button{background:#a34e32;box-shadow:0 3px 0 #76361f;color:#fff4dd}

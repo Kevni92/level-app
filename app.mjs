@@ -201,7 +201,8 @@ document.addEventListener('click',async e=>{
   const [action,k,arg]=button.dataset.do.split(':')
   const now=sync()
   const s=state,c=s.children.find(c=>c.id===k),sel=s.children.find(c=>c.id===ui.selected)
-  if(ui.kids&&!['pick','parent','close','evolution','dismiss','theme','shop'].includes(action))return
+  if(ui.kids&&!['pick','parent','close','evolution','dismiss','theme','shop','toggle'].includes(action))return
+  if(ui.kids&&action==='toggle'&&c?.id!==ui.selected)return
   switch(action){
     case 'theme':s.settings.theme=s.settings.theme==='dark'?'light':'dark';save();return
     case 'dismiss':button.parentElement.remove();return

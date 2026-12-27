@@ -63,7 +63,11 @@ async function smoke(browser){
   await click('Hellmodus aktivieren')
   await page.screenshot({path:'layouts/kids.png',fullPage:true})
   await click('Dark Mode aktivieren')
-  assert.equal(await page.getByRole('button',{name:'Timer starten'}).count(),0)
+  await click('Timer starten')
+  assert.equal(await page.locator('.kid-game [data-stamina]').getAttribute('data-flow'),'draining')
+  await click('Pause')
+  await page.locator('.kid-game [data-stamina]').waitFor()
+
   await click('Laden für Lina')
   assert.equal(await page.locator('#modal [data-do^="buy:"]').count(),0)
   await click('Schließen')

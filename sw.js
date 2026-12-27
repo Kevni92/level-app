@@ -1,4 +1,4 @@
-const CACHE='levelbande-7'
+const CACHE='levelbande-8'
 const root=self.registration.scope
 const assets=['./','index.html','manifest.webmanifest','style.css','app.mjs','alerts.mjs','icons.mjs','model.mjs','views.mjs',
   ...['star.png','icon192.png','icon512.png','Nunito_400Regular.woff','Nunito_700Bold.woff',

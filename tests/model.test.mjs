@@ -112,7 +112,8 @@ test('views render escaped names, child view hides controls',()=>{
    assert.doesNotMatch(html,/<script>|undefined|NaN/)
  }
  const html=content(s,{...ui,kids:true})
- assert.doesNotMatch(html,/data-do="(toggle|grant|redeem|adjust|profile)/)
+ assert.doesNotMatch(html,/data-do="(grant|redeem|adjust|profile)/)
+ assert.match(html,/class="primary kid-timer-button" data-do="toggle:/)
  assert.match(html,/&lt;script&gt;/)
  assert.match(formView(s,'level',0),/60/)
 })

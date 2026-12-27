@@ -178,6 +178,7 @@ function kidView(s,ui){
       <div class="kid-scene">${scene(s,c,true)}</div>
       <div class="kid-game">
         ${stamina(s,c)}
+        <button type="button" class="primary kid-timer-button" data-do="toggle:${c.id}" ${!c.balance?'disabled':''}>${i(c.running?'Pause':'Play',22)}${c.running?'Pause':'Timer starten'}</button>
         <div class="kid-timer-status">${i(c.running?'Clock3':'RefreshCw',15)} <span data-hint>${hint(s,c)}</span></div>
       </div>
       ${dailyRewards(s).length||customValues(s).length?`<div class="kid-rewards">${dailyRewards(s).map(reward=>{
