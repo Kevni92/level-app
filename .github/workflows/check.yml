@@ -1,0 +1,30 @@
+name: App checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+      - name: Test mobile and desktop in Chrome
+        run: |
+          npm install --no-save --ignore-scripts playwright-core@1.55.1
+          python3 -m http.server 8112 --bind 127.0.0.1 &
+          node tests/browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: layouts
+          path: layouts
+          retention-days: 3

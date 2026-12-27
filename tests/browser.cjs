@@ -1,0 +1,52 @@
+const {chromium}=require('playwright-core')
+const assert=require('node:assert/strict')
+const url='http://127.0.0.1:8112/'
+
+async function smoke(browser){
+  const page=await browser.newPage()
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.setDefaultTimeout(6000)
+  await page.goto(url)
+  const click=name=>page.getByRole('button',{name,exact:true}).click()
+  await page.getByText('Familienübersicht').waitFor()
+  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
+  for(const width of [1440,768,320,390]){
+    await page.setViewportSize({width,height:850})
+    await page.screenshot({path:'layouts/home-'+width+'.png',fullPage:true})
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
+    assert.equal(await page.evaluate(()=>Array.from(document.images).filter(el=>!el.naturalWidth).length),0)
+  }
+  await click('Für Lina abschließen – Arbeitsblatt')
+  await page.getByText('20 / 100 XP',{exact:true}).waitFor()
+  await page.getByText('35:00',{exact:true}).waitFor()
+  await click('Timer starten')
+  await page.getByText('34:59',{exact:true}).waitFor()
+  await click('Pause')
+  await click('Spielzeit hinzufügen für Lina')
+  await click('Anwenden')
+  await click('Einlösen')
+  await click('Kinderansicht')
+  assert.equal(await page.getByRole('button',{name:'Timer starten'}).count(),0)
+  await click('Elternbereich')
+  await click('Aufgaben')
+  await click('Neue Aufgabe')
+  await page.getByLabel('Name',{exact:true}).fill('Malen')
+  await click('Speichern')
+  await page.reload()
+  await click('Für Lina abschließen – Malen')
+  await page.getByText('30 / 100 XP',{exact:true}).waitFor()
+  await click('Einstellungen')
+  await click('Lina bearbeiten')
+  await page.getByLabel('Name',{exact:true}).fill('Mia')
+  await click('Speichern')
+  await click('Übersicht')
+  await page.context().setOffline(true)
+  await page.reload()
+  await page.getByRole('heading',{name:'Mia'}).waitFor()
+  assert.deepEqual(errors,[])
+}
+;(async()=>{
+ const b=await chromium.launch({channel:'chrome',headless:true})
+ try{await smoke(b)}finally{await b.close()}
+})().catch(err=>{console.error(err);process.exitCode=1})
